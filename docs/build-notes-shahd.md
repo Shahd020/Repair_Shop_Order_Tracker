@@ -148,3 +148,34 @@ goes in a toast.
 
 **Team decision:** the frontend moved from port 8080 to **5500** for everyone (README +
 `.env.example` `ALLOWED_ORIGINS=http://localhost:5500`), committed on its own.
+
+---
+
+## 2026-11-22 — Shared backend, part 1: `services/shared/errors.js`
+
+**What:** the one place that decides how every error from every service looks.
+- `AppError` = an error we *expect* (bad input, not found, wrong role). It carries a status,
+  a code and a message (and optionally `field`).
+- Shortcuts so code reads like English: `badRequest(msg, field)` 400, `invalidTransition`
+  400, `unauthorized` 401, `forbidden` 403, `notFound` 404, `conflict(msg, code)` 409,
+  `unsupportedMediaType` 415, `tooManyRequests` 429.
+- `errorHandler` (last middleware in `app.js`) turns any error into the JSON response:
+  1. `AppError` → its status + `{ error: { code, message, field? } }`;
+  2. errors from `express.json()` (broken JSON, body too large, wrong charset) → 400/415;
+  3. anything else is a bug/outage → **500 with a generic message**. Details + stack trace
+     are logged on the server only (CloudWatch on Lambda), never sent to the client.
+- `notFoundHandler` → unknown routes get a 404 in our format instead of an HTML page.
+- `asyncHandler(fn)` → Express 4 doesn't catch errors in `async` functions (the request
+  would hang forever); this wrapper passes them to `errorHandler`.
+
+**Decisions**
+- "Body too large" would normally be **413**, which is not in our allowed status list, so it
+  is a 400 with a clear message.
+- Server logs are one JSON line per error → easy to search in CloudWatch Logs later.
+
+**Testing:** 7 automated tests with Node's built-in test runner (`node:test`, nothing to
+install): `node --test "services/shared/test/*.test.js"`. One test simulates a DB crash whose
+message contains "password=secret" and checks it reaches the log but **not** the client.
+
+**Problem solved:** `node --test services/shared/test/` failed on Node 24 — it treats a
+folder argument as a file. Fix: pass a glob pattern in quotes.
