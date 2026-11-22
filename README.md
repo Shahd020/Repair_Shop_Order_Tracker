@@ -12,10 +12,10 @@ EventBridge. Diagrams and the UI style guide are in docs/design/.
 1. Copy `.env.example` to `.env` and fill in the values (ask the team privately — never commit .env).
 2. Start Floci: `docker compose up`
 3. Each service: `cd services/<name> && npm install && npm run dev`
-4. Frontend: serve `frontend/` on port 8080
+4. Frontend: serve `frontend/` on port 5500
 
 ## Ports
-orders 3001 • portal 3002 • technicians 3003 • frontend 8080 • Floci 4566
+orders 3001 • portal 3002 • technicians 3003 • frontend 5500 • Floci 4566
 
 ## Branching
 `main` is always the working version. Work on `feature/<service>-<task>` branches and open a

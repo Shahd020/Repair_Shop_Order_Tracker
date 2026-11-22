@@ -145,3 +145,6 @@ needs a local web server. Port 8080 turned out to be taken on my laptop by a Win
 `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "field": "serial_number" } }` —
 so the frontend can show the message next to the right input. Without `field`, the message
 goes in a toast.
+
+**Team decision:** the frontend moved from port 8080 to **5500** for everyone (README +
+`.env.example` `ALLOWED_ORIGINS=http://localhost:5500`), committed on its own.
