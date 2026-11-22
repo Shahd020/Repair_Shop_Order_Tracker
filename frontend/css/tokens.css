@@ -1,0 +1,102 @@
+/* =====================================================================
+   Repair Shop Order Tracker — design tokens (Team 02)
+   Source of truth: docs/design/Team02_UI_Style_Guide.html
+   Load this file FIRST on every page, before components.css and pages.css.
+   ===================================================================== */
+
+/* ---------- 1. Fonts (self-hosted: our CSP blocks external font sites) ---------- */
+/* font-display: swap = show text in a fallback font straight away, then swap
+   to IBM Plex when it has loaded (text is never invisible while loading). */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-style: normal; font-display: swap;
+  src: url("../fonts/IBMPlexSans-Regular.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 500; font-style: normal; font-display: swap;
+  src: url("../fonts/IBMPlexSans-Medium.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-style: normal; font-display: swap;
+  src: url("../fonts/IBMPlexSans-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-style: normal; font-display: swap;
+  src: url("../fonts/IBMPlexMono-Regular.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-style: normal; font-display: swap;
+  src: url("../fonts/IBMPlexMono-Medium.woff2") format("woff2"); }
+
+/* ---------- 2. Design tokens ---------- */
+:root {
+  /* --- Copied exactly from the style guide :root --- */
+  --ink: #1B1F24; --ink-2: #57606A; --ink-3: #8B949E;
+  --surface: #FFFFFF; --canvas: #F4F3EF; --sunken: #ECEAE4;
+  --line: #DEDBD3; --line-strong: #C9C5BB;
+  --accent: #E8590C; --accent-hover: #C94A08; --accent-tint: #FDEBDF;
+  --danger: #B42318; --danger-tint: #FBE6E4; --success: #067647; --success-tint: #DFF3E8;
+  --focus: 0 0 0 3px rgba(232, 89, 12, .28);
+  --radius: 6px; --radius-sm: 4px;
+  --shadow-pop: 0 8px 24px rgba(27, 31, 36, .12), 0 1px 3px rgba(27, 31, 36, .08);
+  --font: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+
+  /* status: text / background */
+  --st-received: #475467;   --st-received-bg: #EEF1F4;
+  --st-diagnosing: #8A6D00; --st-diagnosing-bg: #FBF3D5;
+  --st-awaiting: #B54708;   --st-awaiting-bg: #FDEEDC;
+  --st-repair: #175CD3;     --st-repair-bg: #E4EEFC;
+  --st-ready: #067647;      --st-ready-bg: #DFF3E8;
+  --st-collected: #344054;  --st-collected-bg: #E9EAEC;
+  --st-stopped: #B42318;    --st-stopped-bg: #FBE6E4;  /* returned_unrepaired + cancelled */
+
+  /* --- Added: colours the guide writes directly inside its component rules.
+         Same values, just given a name so components.css never repeats a hex code. --- */
+  --warranty: #5B3FA8; --warranty-bg: #EFEAFB;        /* .warranty badge */
+  --priority-high: var(--danger); --priority-medium: #D49B00; --priority-low: var(--line-strong);
+  --danger-border: #E9B4AE;                            /* .btn.danger border */
+  --banner-border: #F6C7A8;                            /* .banner border */
+  --toast-ok: #3CCB7F; --toast-err: #F97066;           /* toast left edge */
+  --toast-sub: #C9CED6;                                /* toast second line */
+  --table-head: #FAF9F6;                               /* .tbl th background */
+  --card-bg: #FCFBF9;                                  /* .card (customer portal) */
+  --radius-lg: 8px;                                    /* dialogs */
+
+  /* --- Added (team decision, WCAG AA): white text on --accent is only 3.6:1.
+         Primary buttons use these instead; --accent stays for nav marker, focus ring, required *. --- */
+  --accent-btn: var(--accent-hover);                   /* #C94A08 → 4.7:1 with white text */
+  --accent-btn-hover: #A83E06;                         /* darker hover → 6.2:1; also banner links (5.4:1) */
+  --st-diagnosing-text: #846800;                       /* guide's #8A6D00 is 4.42:1 on its tint → 4.77:1 */
+
+  /* --- Added: type scale from section 02 "Typography" (size / weight) --- */
+  --fs-display: 32px;  /* 600 — rarely used, big page headings */
+  --fs-h1: 24px;       /* 600 — page title in the top bar */
+  --fs-h2: 20px;       /* 600 — section headings */
+  --fs-lead: 16px;     /* 400 — intro sentences */
+  --fs-body: 14px;     /* 400 — default UI text */
+  --fs-meta: 13px;     /* 500 — labels, meta lines */
+  --fs-small: 12.5px;  /* hints, table sub-lines, badges */
+}
+
+/* ---------- 3. Base elements ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+/* Form controls don't inherit the page font by default in browsers. */
+button, input, select, textarea { font: inherit; color: inherit; }
+
+/* Codes, serials, money and IDs are always monospace. */
+code, kbd, .mono { font-family: var(--mono); }
+
+/* Keyboard focus: the accent ring from the guide (--focus).
+   :focus-visible = only when using the keyboard, not on every mouse click.
+   The transparent outline stays invisible normally, but Windows High Contrast
+   mode paints it, so the focus ring never disappears for those users. */
+:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus);
+}
+
+/* Respect users who ask their OS for less motion (skeleton pulse, toasts). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
