@@ -106,3 +106,42 @@ staff app shell (sidebar + top bar + filters) and the customer portal (stepper, 
   by the browser.
 - Layout shells (sidebar, portal) live here, not in `pages.css`, because all three services
   use the same shell. `pages.css` is only for one-off page layouts.
+
+---
+
+## 2026-11-22 — Shared UI foundation, part 3: `ui.js`
+
+**What:** the JavaScript half of the components. CSS decides how things *look*; `ui.js`
+*creates and controls* them, so every screen in all three services behaves the same.
+
+| Function(s) | What it does |
+|---|---|
+| `el(tag, attrs, ...children)` | Builds an element in one line. Text is added with `textContent`, never `innerHTML`. |
+| `statusBadge`, `overdueBadge`, `warrantyBadge`, `priorityTag`, `STATUS_LABELS` | Turn database values (`awaiting_approval`) into badges with readable labels — the ONE place labels live. |
+| `money`, `shortDate`, `dateTime` | `1396.5` → `1,396.50 EGP`; ISO dates → `24 Nov` / `20 Nov, 16:40`. |
+| `toast` | Dark message bottom-right, disappears after 4 s. Errors use `role="alert"` so screen readers read them at once. |
+| `showBanner` / `clearBanner` | A message that stays (e.g. the whole page failed to load). |
+| `confirmDialog` | Replaces `confirm()`. Returns a Promise → `true`/`false`. Focus starts on the safe (cancel) button. |
+| `enableInlineValidation`, `checkForm`, `setFieldError`, `clearFieldError` | Check each field when the user leaves it, using the HTML rules on the input (`required`, `pattern`, `min`…), and show our own message under it. |
+| `showApiError` | Shows a backend error properly: 400 with a known field → under that field; everything else → red toast (or banner). Never raw JSON. |
+| `withLoading` | Disables the button and shows "Saving…" while a request runs; `finally` restores it even if the request fails. Stops double-submits. |
+| `skeletonRows`, `skeletonBlock`, `doneLoading` | Grey pulsing placeholders while loading; `aria-busy` tells screen readers to wait. |
+| `emptyState`, `emptyTable` | "Nothing here" message + the main action. |
+
+**Decisions**
+- **ES module** (`export` / `import`, `<script type="module">`): each page imports only what
+  it needs, and nothing is added to global variables that could clash between teammates.
+- **XSS protection**: backend data only ever goes through `textContent`. Tested by showing a
+  toast containing `<img src=x onerror=alert(1)>` — it appears as plain text.
+- **Browser validation is for convenience only** — the server still validates everything
+  (module rule 4). `form.noValidate = true` hides the browser's own pop-up bubbles so our
+  styled messages show instead.
+
+**Problem solved:** ES modules do not load from `file://` (browser security), so testing
+needs a local web server. Port 8080 turned out to be taken on my laptop by a Windows program
+("AgentService"), so the test server used port 5500.
+
+**Team decision (agreed 2026-11-22):** 400 errors may carry an optional `field` key —
+`{ "error": { "code": "VALIDATION_ERROR", "message": "...", "field": "serial_number" } }` —
+so the frontend can show the message next to the right input. Without `field`, the message
+goes in a toast.
