@@ -304,3 +304,34 @@ Run every test in the repo with `node --test` from the root (48 tests, 1 skipped
 
 **Note for every service:** CORS must allow `http://localhost:5500` (from `ALLOWED_ORIGINS`),
 because locally the page (port 5500) and the APIs (3001–3003) are different origins.
+
+---
+
+## 2026-11-22 — Frontend, part 5: shared staff layout + customer portal shell
+
+**What**
+- `frontend/js/layout.js` — builds the sidebar from ONE list (`NAV`) holding all five links
+  with their page address and allowed roles: admin → Orders, Technicians, Performance,
+  Notifications; technician → Orders, My jobs. `initStaffPage({ nav, roles })` checks the
+  login (none → login page, wrong role → own start page), inserts the sidebar, returns the user.
+  `setNavCount(key, n, { alert })` shows counts; the "Log out" button clears the session.
+- `frontend/templates/staff-page.html` + `.js` — the page to copy for every staff screen.
+- `frontend/track/index.html` + `track.js` — customer portal shell (header + empty body) for Engy.
+- `frontend/css/pages-orders.css`, `pages-portal.css`, `pages-technicians.css` — one page-style
+  file per person instead of one shared `pages.css`, so nobody edits the same file.
+
+**Decisions**
+- **Page addresses fixed now** (`/admin/orders.html`, `/technician/jobs.html`,
+  `/admin/technicians.html`, `/admin/performance.html`, `/admin/notifications.html`), each
+  page's JS next to its HTML → nobody ever needs to edit the shared navigation.
+- Hiding links and redirecting is **convenience only** — the server checks the role on
+  every request (`requireRole`).
+- **No inline `<script>` in pages** — the CSP (`_headers`) only allows script files from our
+  own site. Related fix in `ui.js`: `el()` now sets `style` via `element.style.cssText`, because
+  CSP blocks style attributes set with `setAttribute`.
+
+**Tests:** rendered in headless Chrome with a fake login and checked the screenshots: admin
+sees 4 links + counts; technician sees Orders + My jobs; logged-out visitor is redirected to
+`/index.html` (the login page, which comes with the login route in orders-service).
+Problem: headless Edge's `--dump-dom` printed nothing from Git Bash → used Chrome
+`--screenshot` instead.

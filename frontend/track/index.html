@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Track your repair · Repair Shop</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages-portal.css">
+</head>
+<body>
+  <!-- Customer portal shell (mobile-first, 375px). Owner of the content: Engy (Service 2). -->
+  <div class="portal">
+    <header class="portal-head">
+      <span class="mark xs" aria-hidden="true">RS</span>Repair Shop
+    </header>
+    <main class="portal-body" id="portal">
+      <h1 class="hero">Track your repair</h1>
+      <p class="muted">Enter the code from your drop-off receipt or email.</p>
+      <!-- track.js renders the lookup form (code + last 4 phone digits + Turnstile),
+           then the status headline, stepper, quote card and rating. -->
+    </main>
+  </div>
+  <script type="module" src="/track/track.js"></script>
+</body>
+</html>
