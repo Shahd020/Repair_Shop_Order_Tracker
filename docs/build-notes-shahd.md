@@ -234,3 +234,29 @@ Arrays are frozen and `nextStatuses` returns a copy, so no caller can change the
 **Tests:** "missing URL gives a clear error" always runs; a live test (connect, parameterised
 query, transaction) runs only when `DATABASE_URL` is set — skipped tonight because the Neon
 database isn't set up yet (Jomana).
+
+---
+
+## 2026-11-22 — Shared backend, part 5: `auth.js` + `roles.js`
+
+**What**
+- `signToken(user)` → JWT with `sub` (user id), `role`, `name`; HS256; expires in 8 h.
+- `requireAuth` middleware → reads `Authorization: Bearer <token>`, verifies it, sets
+  `req.user = { id, role, name }`; otherwise 401 ("Please log in…" / "Your session has expired…").
+- `hashPassword` / `checkPassword` (bcryptjs, cost 10) — shared so my login and Jomana's
+  "create technician" hash passwords the same way.
+- `requireRole('admin', ...)` → 403 for a logged-in user with the wrong role, 401 if no user.
+
+**Security decisions (good oral-exam points)**
+- **Algorithm pinned to HS256 when verifying** → blocks forged tokens that claim `alg: none`.
+- **`JWT_SECRET` must be ≥ 32 characters**, read on first use (Secrets Manager loader can set
+  it at start-up). Missing → 500 in the log, never a 401, and the secret is never logged.
+  Generate one with: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+- **Role typos fail at start-up** (`requireRole('admn')` throws) instead of silently locking
+  everyone out.
+- The JWT is *signed*, not encrypted — anyone can read the payload, so it holds only id,
+  role and name, never anything secret.
+
+**Tests (11):** round trip, missing/malformed header, tampered payload (technician changed
+to admin), wrong secret, `alg: none`, expired, short secret, bcrypt hash/compare, roles
+401/403/pass, role typo.
