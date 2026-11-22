@@ -29,6 +29,8 @@ export function el(tag, attrs = {}, ...children) {
     if (value === null || value === undefined || value === false) continue;
     if (key === 'className') node.className = value;
     else if (key === 'dataset') Object.assign(node.dataset, value);
+    // style via the CSSOM, not setAttribute: our CSP (style-src 'self') blocks inline style attributes.
+    else if (key === 'style') node.style.cssText = value;
     else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
     else node.setAttribute(key, value === true ? '' : value);
   }
