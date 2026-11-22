@@ -179,3 +179,19 @@ message contains "password=secret" and checks it reaches the log but **not** the
 
 **Problem solved:** `node --test services/shared/test/` failed on Node 24 — it treats a
 folder argument as a file. Fix: pass a glob pattern in quotes.
+
+---
+
+## 2026-11-22 — Shared backend, part 2: `validate.js`
+
+**What:** small check functions every controller uses: `string`, `integer`, `number`, `money`
+(≥ 0, 2 decimals), `boolean`, `oneOf` (fixed list), `email`, `egyptianPhone` (010/011/012/015
++ 8 digits), `id`; plus `allowOnly` (rejects unexpected fields, so nobody can sneak in
+`{ "status": "collected" }`) and `requireJson` middleware (non-JSON body → 415).
+Each returns a *clean* value (trimmed, real number) or throws `badRequest(message, field)`.
+
+**Decision:** messages are built from a `label` ("Initial estimate must be 0 or more.") so
+all three services phrase errors the same way.
+
+**Tests:** 11 tests (`node --test` from `services/shared` — with no path it finds all test
+files; this form works on Node 18–24, unlike passing a folder).

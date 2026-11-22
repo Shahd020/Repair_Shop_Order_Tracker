@@ -1,4 +1,4 @@
-// Tests for errors.js — run from the repo root with:  node --test "services/shared/test/*.test.js"
+// Tests for errors.js — run from services/shared with:  npm test   (or: node --test)
 // Uses Node's built-in test runner (no packages to install).
 // A "fake res" records what the error handler would send, so no server is needed.
 const test = require('node:test');
