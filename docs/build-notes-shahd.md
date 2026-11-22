@@ -276,3 +276,31 @@ README run steps.
 **Problem solved:** the README said Node 18+, but the Neon driver requires Node ≥ 19
 (found by checking each package's `engines` field). Set `"engines": { "node": ">=20" }` —
 Node 20 is also the oldest supported Lambda runtime.
+
+---
+
+## 2026-11-22 — Frontend, part 4: `config.js` + `api.js`
+
+**`config.js`** — the only values that differ between laptop and deployment:
+- Locally there is no API Gateway, so `apiUrl()` maps the path prefix to the service port
+  (`/api/auth`, `/api/orders` → 3001; `/api/tracking`, `/api/notifications` → 3002;
+  `/api/technicians`, `/api/assignments` → 3003). Deployed, everything goes to ONE tunnel URL.
+- Turnstile site key (Cloudflare's always-pass test key locally), login page, 15 s timeout.
+- A Quick Tunnel URL changes on every restart → update `DEPLOYED_API_URL` and redeploy.
+
+**`api.js`** — the one `fetch` wrapper: `api.get/post/put/patch/delete`.
+- Sends JSON, adds `Authorization: Bearer <token>`, aborts after 15 s.
+- Error responses → `ApiError { status, code, message, field }` = exactly what `showApiError` reads.
+- Body read as text first, so an empty body or an HTML error page (e.g. 502 from the gateway)
+  can't crash `JSON.parse`. Network down → status 0 "Can't reach the server…".
+- **Token in `sessionStorage`** (cleared when the tab closes — a shared workshop PC doesn't
+  stay logged in overnight). `getUser()` is for display only; the server decides permissions.
+- **401 on a request that carried a token** = expired session → clear it, go to
+  `/index.html?expired=1`. A 401 on the login request itself (no token) just shows the error.
+
+**Tests:** 9 tests in `tests/frontend/api.test.mjs` with fake `window`, `sessionStorage` and
+`fetch`. Kept outside `frontend/` so test files are not published to Cloudflare Pages.
+Run every test in the repo with `node --test` from the root (48 tests, 1 skipped = live DB).
+
+**Note for every service:** CORS must allow `http://localhost:5500` (from `ALLOWED_ORIGINS`),
+because locally the page (port 5500) and the APIs (3001–3003) are different origins.
