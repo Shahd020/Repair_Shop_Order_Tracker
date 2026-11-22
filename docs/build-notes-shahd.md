@@ -260,3 +260,19 @@ database isn't set up yet (Jomana).
 **Tests (11):** round trip, missing/malformed header, tampered payload (technician changed
 to admin), wrong secret, `alg: none`, expired, short secret, bcrypt hash/compare, roles
 401/403/pass, role typo.
+
+---
+
+## 2026-11-22 — Shared backend, part 6: `services/shared/package.json`
+
+**What:** lists the libraries the shared files need — `@neondatabase/serverless`,
+`jsonwebtoken`, `bcryptjs` — with exact versions pinned in `package-lock.json`, plus scripts
+`npm test` and `npm run db:check`. `node_modules/` is git-ignored.
+
+**Why install inside `services/shared`:** Node looks for a package in the `node_modules` folder
+next to the file that `require`s it, so the shared files need their own install. Added to the
+README run steps.
+
+**Problem solved:** the README said Node 18+, but the Neon driver requires Node ≥ 19
+(found by checking each package's `engines` field). Set `"engines": { "node": ">=20" }` —
+Node 20 is also the oldest supported Lambda runtime.
