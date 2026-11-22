@@ -1,0 +1,347 @@
+# Build notes — Shahd Moharam (Service 1 + shared foundation)
+
+Running log of what I built, why, and the problems I solved. Used for my Individual
+Contribution Statement and oral discussion.
+
+---
+
+## 2026-11-22 — Repository setup (commit `6b8062e` on main)
+
+**What:** Created the folder structure and the starter files every teammate needs.
+
+| File | What it does |
+|---|---|
+| `.gitignore` | Stops Git tracking `node_modules/`, logs, build output and above all `.env` (real secrets). `!.env.example` re-allows the safe template. |
+| `.gitattributes` | Forces LF line endings for text files (we work on Windows and others may not) so diffs don't fill with fake changes; marks images/fonts as binary so Git never alters them. |
+| `.env.example` | Lists every setting the app needs with secrets left empty. Copy to `.env` and fill in locally. |
+| `.github/pull_request_template.md` | Auto-fills every PR with: what changed, which service, how it was tested, a safety checklist. |
+| `README.md` | Team, architecture summary, how to run locally, ports, branching rules. |
+| `docs/design/` | Style guide (HTML + PNG), architecture diagram and ER diagram (draw.io + PNG). |
+
+**Decisions**
+- Empty folders are kept in Git with `.gitkeep` files (Git does not track empty folders).
+- Branching: `main` is always working; all work happens on `feature/<service>-<task>`
+  branches merged by pull request with merge commits (no squash) so each person's commits
+  stay visible for marking.
+
+**Problem solved:** The first `git status` showed `docs/design/` only had `.gitkeep` — the
+design files had not been copied in. We stopped before committing, added them, re-checked,
+then committed. Also verified with `git check-ignore` that `.env` is ignored and
+`.env.example` is not.
+
+---
+
+## 2026-11-22 — Shared UI foundation, part 1: fonts + `tokens.css` (branch `feature/shared-foundation`)
+
+**What:** `frontend/fonts/` (5 IBM Plex `.woff2` files) and `frontend/css/tokens.css`.
+
+**What `tokens.css` does:** it is the single place where the product's colours, spacing,
+radius, shadows and fonts are defined as CSS variables (e.g. `--accent`). Every other CSS
+file uses `var(--accent)` instead of a hex code, so all three services look like one product
+and a colour can be changed in one place.
+
+Sections of the file:
+1. `@font-face` — tells the browser where our font files are. `font-display: swap` shows
+   text in a fallback font until IBM Plex loads, so text is never invisible.
+2. `:root` tokens — the 42 values copied exactly from the style guide (checked with a
+   script that diffs both files), plus a few *named* versions of colours the guide had
+   written directly inside its component rules (warranty, priority, toast edges...), and a
+   type scale (`--fs-h1` etc.) from the guide's typography section.
+3. Base element styles — page font/colour/background, `font: inherit` on form controls
+   (browsers don't do this by default), mono font for codes, and the keyboard focus ring.
+
+**Decisions**
+- **Fonts self-hosted, extracted from the style guide** (it embeds them as base64) with a
+  small Node script, so we use the exact same font files as the design. Self-hosting is
+  required because our Content-Security-Policy (`_headers`) blocks external font sites.
+- **Focus ring uses `:focus-visible`**: it shows for keyboard users, not on every mouse
+  click. A transparent `outline` is kept so Windows High Contrast mode still shows focus.
+- **`prefers-reduced-motion`**: animations are switched off for users who ask their OS for
+  less motion (accessibility).
+- The guide's demo-only classes (`.sg`, swatches, principles row, phone frame) are NOT
+  copied — they only exist to display the guide.
+
+**Agreed deviations from the style guide** (team decision)
+1. Skeleton loading uses a flat pulsing bar, not the guide's gradient (our rules ban gradients).
+2. Real focus/hover states added (the guide only fakes focus with a demo class).
+3. Status → badge class/label mapping lives in one place in `ui.js`.
+4. **Colour contrast (WCAG AA = 4.5:1 for normal text).** Measured every text/background
+   pair with a small Node script. The guide's tokens stay exactly as designed, but some
+   *uses* change, via new named tokens:
+   - White text on `--accent` is only 3.6:1 → primary buttons use `--accent-btn`
+     (= `--accent-hover` #C94A08, 4.7:1) and hover `--accent-btn-hover` #A83E06 (6.2:1).
+   - `--ink-3` (3.1:1) is used only for icons and borders (they need 3:1); placeholder and
+     stepper text use `--ink-2` (6.4:1).
+   - Diagnosing badge text #8A6D00 was 4.42:1 → `--st-diagnosing-text` #846800 (4.77:1).
+   - Banner link #C94A08 on the tint was 4.06:1 → uses `--accent-btn-hover` (5.4:1).
+
+---
+
+## 2026-11-22 — Shared UI foundation, part 2: `components.css`
+
+**What:** every reusable piece of the UI, built once so all three services share it:
+utilities, brand mark, status/priority badges, buttons, form fields, toast, banner,
+confirm dialog, empty state, skeleton, stat tiles, timeline, quote table, data table,
+staff app shell (sidebar + top bar + filters) and the customer portal (stepper, quote card).
+
+**Decisions**
+- **Badges are keyed on the exact database status**: `<span class="badge"
+  data-status="awaiting_approval">`. The CSS colours it, so nobody needs a separate
+  status→class table. The guide's names (`.awaiting`, `.repair`, `.stopped`) were short
+  but could clash with other classes; `returned_unrepaired` and `cancelled` both use the
+  "stopped" red. Notification statuses (queued/sent/failed) reuse the same colours.
+- **Accessibility built into the markup patterns:**
+  - active nav link uses `aria-current="page"`, current stepper step uses `aria-current="step"`
+    — the style comes from the same attribute a screen reader announces;
+  - the overdue toggle is a real `<input type="checkbox">` drawn as a switch, so keyboard
+    and screen readers work without extra JavaScript (the guide's version was just an `<i>`);
+  - error state = `aria-invalid="true"` + `.has-error`, message linked with `aria-describedby`;
+  - confirm dialog uses the native `<dialog>` element (`showModal()`): it traps focus and
+    Esc closes it — replaces the banned browser `confirm()`.
+- **Tables are wrapped in `.table-wrap`** — `border-radius` doesn't work on a table with
+  collapsed borders, so the wrapper draws the rounded border and also scrolls if too wide.
+- **Toggle "on" colour is `--ink`** (dark), not accent — accent is reserved for the one
+  main action. The guide's mock-up used grey and never showed the knob moving.
+- **Mono numbers use weight 500**: we only have Plex Mono 400/500, so 600 would be faked
+  by the browser.
+- Layout shells (sidebar, portal) live here, not in `pages.css`, because all three services
+  use the same shell. `pages.css` is only for one-off page layouts.
+
+---
+
+## 2026-11-22 — Shared UI foundation, part 3: `ui.js`
+
+**What:** the JavaScript half of the components. CSS decides how things *look*; `ui.js`
+*creates and controls* them, so every screen in all three services behaves the same.
+
+| Function(s) | What it does |
+|---|---|
+| `el(tag, attrs, ...children)` | Builds an element in one line. Text is added with `textContent`, never `innerHTML`. |
+| `statusBadge`, `overdueBadge`, `warrantyBadge`, `priorityTag`, `STATUS_LABELS` | Turn database values (`awaiting_approval`) into badges with readable labels — the ONE place labels live. |
+| `money`, `shortDate`, `dateTime` | `1396.5` → `1,396.50 EGP`; ISO dates → `24 Nov` / `20 Nov, 16:40`. |
+| `toast` | Dark message bottom-right, disappears after 4 s. Errors use `role="alert"` so screen readers read them at once. |
+| `showBanner` / `clearBanner` | A message that stays (e.g. the whole page failed to load). |
+| `confirmDialog` | Replaces `confirm()`. Returns a Promise → `true`/`false`. Focus starts on the safe (cancel) button. |
+| `enableInlineValidation`, `checkForm`, `setFieldError`, `clearFieldError` | Check each field when the user leaves it, using the HTML rules on the input (`required`, `pattern`, `min`…), and show our own message under it. |
+| `showApiError` | Shows a backend error properly: 400 with a known field → under that field; everything else → red toast (or banner). Never raw JSON. |
+| `withLoading` | Disables the button and shows "Saving…" while a request runs; `finally` restores it even if the request fails. Stops double-submits. |
+| `skeletonRows`, `skeletonBlock`, `doneLoading` | Grey pulsing placeholders while loading; `aria-busy` tells screen readers to wait. |
+| `emptyState`, `emptyTable` | "Nothing here" message + the main action. |
+
+**Decisions**
+- **ES module** (`export` / `import`, `<script type="module">`): each page imports only what
+  it needs, and nothing is added to global variables that could clash between teammates.
+- **XSS protection**: backend data only ever goes through `textContent`. Tested by showing a
+  toast containing `<img src=x onerror=alert(1)>` — it appears as plain text.
+- **Browser validation is for convenience only** — the server still validates everything
+  (module rule 4). `form.noValidate = true` hides the browser's own pop-up bubbles so our
+  styled messages show instead.
+
+**Problem solved:** ES modules do not load from `file://` (browser security), so testing
+needs a local web server. Port 8080 turned out to be taken on my laptop by a Windows program
+("AgentService"), so the test server used port 5500.
+
+**Team decision (agreed 2026-11-22):** 400 errors may carry an optional `field` key —
+`{ "error": { "code": "VALIDATION_ERROR", "message": "...", "field": "serial_number" } }` —
+so the frontend can show the message next to the right input. Without `field`, the message
+goes in a toast.
+
+**Team decision:** the frontend moved from port 8080 to **5500** for everyone (README +
+`.env.example` `ALLOWED_ORIGINS=http://localhost:5500`), committed on its own.
+
+---
+
+## 2026-11-22 — Shared backend, part 1: `services/shared/errors.js`
+
+**What:** the one place that decides how every error from every service looks.
+- `AppError` = an error we *expect* (bad input, not found, wrong role). It carries a status,
+  a code and a message (and optionally `field`).
+- Shortcuts so code reads like English: `badRequest(msg, field)` 400, `invalidTransition`
+  400, `unauthorized` 401, `forbidden` 403, `notFound` 404, `conflict(msg, code)` 409,
+  `unsupportedMediaType` 415, `tooManyRequests` 429.
+- `errorHandler` (last middleware in `app.js`) turns any error into the JSON response:
+  1. `AppError` → its status + `{ error: { code, message, field? } }`;
+  2. errors from `express.json()` (broken JSON, body too large, wrong charset) → 400/415;
+  3. anything else is a bug/outage → **500 with a generic message**. Details + stack trace
+     are logged on the server only (CloudWatch on Lambda), never sent to the client.
+- `notFoundHandler` → unknown routes get a 404 in our format instead of an HTML page.
+- `asyncHandler(fn)` → Express 4 doesn't catch errors in `async` functions (the request
+  would hang forever); this wrapper passes them to `errorHandler`.
+
+**Decisions**
+- "Body too large" would normally be **413**, which is not in our allowed status list, so it
+  is a 400 with a clear message.
+- Server logs are one JSON line per error → easy to search in CloudWatch Logs later.
+
+**Testing:** 7 automated tests with Node's built-in test runner (`node:test`, nothing to
+install): `node --test "services/shared/test/*.test.js"`. One test simulates a DB crash whose
+message contains "password=secret" and checks it reaches the log but **not** the client.
+
+**Problem solved:** `node --test services/shared/test/` failed on Node 24 — it treats a
+folder argument as a file. Fix: pass a glob pattern in quotes.
+
+---
+
+## 2026-11-22 — Shared backend, part 2: `validate.js`
+
+**What:** small check functions every controller uses: `string`, `integer`, `number`, `money`
+(≥ 0, 2 decimals), `boolean`, `oneOf` (fixed list), `email`, `egyptianPhone` (010/011/012/015
++ 8 digits), `id`; plus `allowOnly` (rejects unexpected fields, so nobody can sneak in
+`{ "status": "collected" }`) and `requireJson` middleware (non-JSON body → 415).
+Each returns a *clean* value (trimmed, real number) or throws `badRequest(message, field)`.
+
+**Decision:** messages are built from a `label` ("Initial estimate must be 0 or more.") so
+all three services phrase errors the same way.
+
+**Tests:** 11 tests (`node --test` from `services/shared` — with no path it finds all test
+files; this form works on Node 18–24, unlike passing a folder).
+
+---
+
+## 2026-11-22 — Shared backend, part 3: `statusRules.js`
+
+**What:** the repair workflow as a table (`TRANSITIONS`: from-status → allowed next
+statuses). `isAllowed(from, to)`, `nextStatuses(from)` (used to show only valid buttons),
+`assertTransition(from, to)` (throws 400 `INVALID_TRANSITION`, or 400 on field `status` for an
+unknown value) and `CLOSED_STATUSES` (collected, returned_unrepaired, cancelled).
+
+**Why one shared file:** three services change statuses (my PATCH, Engy's quote decision,
+Jomana's active-job count). If each had its own copy, they could disagree. `CLOSED_STATUSES`
+defines both "not overdue" and "not an active job", so those can't drift either.
+
+**Decision:** the rules are data (a lookup table), not a chain of if-statements — easier to
+read, and the test checks all 64 from→to combinations against the spec.
+Arrays are frozen and `nextStatuses` returns a copy, so no caller can change the rules.
+
+---
+
+## 2026-11-22 — Shared backend, part 4: `db.js` (Neon Postgres)
+
+**What:** `query(text, params)` → rows, `queryOne` → one row or `null`,
+`transaction([{text, params}, ...])` → all statements succeed or none are saved,
+`checkConnection()` → database time (`npm run db:check` from `services/shared`).
+
+**Decisions**
+- **Neon HTTP driver** (`@neondatabase/serverless`, `neon()`): each query is one HTTPS request,
+  no open connection to manage — ideal for Lambda, which freezes between requests.
+- **`DATABASE_URL` is read on first use**, not at load time, so the Secrets Manager loader can
+  set it at Lambda start-up before any query runs. Missing URL → clear error in the log,
+  generic 500 to the client.
+- **Always `$1, $2` parameters**, never string-joined SQL → prevents SQL injection.
+- Limitation to remember: Neon HTTP transactions send all statements at once, so one
+  statement can't use the JS result of a previous one — use `RETURNING`/sub-selects in SQL.
+
+**Tests:** "missing URL gives a clear error" always runs; a live test (connect, parameterised
+query, transaction) runs only when `DATABASE_URL` is set — skipped tonight because the Neon
+database isn't set up yet (Jomana).
+
+---
+
+## 2026-11-22 — Shared backend, part 5: `auth.js` + `roles.js`
+
+**What**
+- `signToken(user)` → JWT with `sub` (user id), `role`, `name`; HS256; expires in 8 h.
+- `requireAuth` middleware → reads `Authorization: Bearer <token>`, verifies it, sets
+  `req.user = { id, role, name }`; otherwise 401 ("Please log in…" / "Your session has expired…").
+- `hashPassword` / `checkPassword` (bcryptjs, cost 10) — shared so my login and Jomana's
+  "create technician" hash passwords the same way.
+- `requireRole('admin', ...)` → 403 for a logged-in user with the wrong role, 401 if no user.
+
+**Security decisions (good oral-exam points)**
+- **Algorithm pinned to HS256 when verifying** → blocks forged tokens that claim `alg: none`.
+- **`JWT_SECRET` must be ≥ 32 characters**, read on first use (Secrets Manager loader can set
+  it at start-up). Missing → 500 in the log, never a 401, and the secret is never logged.
+  Generate one with: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+- **Role typos fail at start-up** (`requireRole('admn')` throws) instead of silently locking
+  everyone out.
+- The JWT is *signed*, not encrypted — anyone can read the payload, so it holds only id,
+  role and name, never anything secret.
+
+**Tests (11):** round trip, missing/malformed header, tampered payload (technician changed
+to admin), wrong secret, `alg: none`, expired, short secret, bcrypt hash/compare, roles
+401/403/pass, role typo.
+
+---
+
+## 2026-11-22 — Shared backend, part 6: `services/shared/package.json`
+
+**What:** lists the libraries the shared files need — `@neondatabase/serverless`,
+`jsonwebtoken`, `bcryptjs` — with exact versions pinned in `package-lock.json`, plus scripts
+`npm test` and `npm run db:check`. `node_modules/` is git-ignored.
+
+**Why install inside `services/shared`:** Node looks for a package in the `node_modules` folder
+next to the file that `require`s it, so the shared files need their own install. Added to the
+README run steps.
+
+**Problem solved:** the README said Node 18+, but the Neon driver requires Node ≥ 19
+(found by checking each package's `engines` field). Set `"engines": { "node": ">=20" }` —
+Node 20 is also the oldest supported Lambda runtime.
+
+---
+
+## 2026-11-22 — Frontend, part 4: `config.js` + `api.js`
+
+**`config.js`** — the only values that differ between laptop and deployment:
+- Locally there is no API Gateway, so `apiUrl()` maps the path prefix to the service port
+  (`/api/auth`, `/api/orders` → 3001; `/api/tracking`, `/api/notifications` → 3002;
+  `/api/technicians`, `/api/assignments` → 3003). Deployed, everything goes to ONE tunnel URL.
+- Turnstile site key (Cloudflare's always-pass test key locally), login page, 15 s timeout.
+- A Quick Tunnel URL changes on every restart → update `DEPLOYED_API_URL` and redeploy.
+
+**`api.js`** — the one `fetch` wrapper: `api.get/post/put/patch/delete`.
+- Sends JSON, adds `Authorization: Bearer <token>`, aborts after 15 s.
+- Error responses → `ApiError { status, code, message, field }` = exactly what `showApiError` reads.
+- Body read as text first, so an empty body or an HTML error page (e.g. 502 from the gateway)
+  can't crash `JSON.parse`. Network down → status 0 "Can't reach the server…".
+- **Token in `sessionStorage`** (cleared when the tab closes — a shared workshop PC doesn't
+  stay logged in overnight). `getUser()` is for display only; the server decides permissions.
+- **401 on a request that carried a token** = expired session → clear it, go to
+  `/index.html?expired=1`. A 401 on the login request itself (no token) just shows the error.
+
+**Tests:** 9 tests in `tests/frontend/api.test.mjs` with fake `window`, `sessionStorage` and
+`fetch`. Kept outside `frontend/` so test files are not published to Cloudflare Pages.
+Run every test in the repo with `node --test` from the root (48 tests, 1 skipped = live DB).
+
+**Note for every service:** CORS must allow `http://localhost:5500` (from `ALLOWED_ORIGINS`),
+because locally the page (port 5500) and the APIs (3001–3003) are different origins.
+
+---
+
+## 2026-11-22 — Frontend, part 5: shared staff layout + customer portal shell
+
+**What**
+- `frontend/js/layout.js` — builds the sidebar from ONE list (`NAV`) holding all five links
+  with their page address and allowed roles: admin → Orders, Technicians, Performance,
+  Notifications; technician → Orders, My jobs. `initStaffPage({ nav, roles })` checks the
+  login (none → login page, wrong role → own start page), inserts the sidebar, returns the user.
+  `setNavCount(key, n, { alert })` shows counts; the "Log out" button clears the session.
+- `frontend/templates/staff-page.html` + `.js` — the page to copy for every staff screen.
+- `frontend/track/index.html` + `track.js` — customer portal shell (header + empty body) for Engy.
+- `frontend/css/pages-orders.css`, `pages-portal.css`, `pages-technicians.css` — one page-style
+  file per person instead of one shared `pages.css`, so nobody edits the same file.
+
+**Decisions**
+- **Page addresses fixed now** (`/admin/orders.html`, `/technician/jobs.html`,
+  `/admin/technicians.html`, `/admin/performance.html`, `/admin/notifications.html`), each
+  page's JS next to its HTML → nobody ever needs to edit the shared navigation.
+- Hiding links and redirecting is **convenience only** — the server checks the role on
+  every request (`requireRole`).
+- **No inline `<script>` in pages** — the CSP (`_headers`) only allows script files from our
+  own site. Related fix in `ui.js`: `el()` now sets `style` via `element.style.cssText`, because
+  CSP blocks style attributes set with `setAttribute`.
+
+**Tests:** rendered in headless Chrome with a fake login and checked the screenshots: admin
+sees 4 links + counts; technician sees Orders + My jobs; logged-out visitor is redirected to
+`/index.html` (the login page, which comes with the login route in orders-service).
+Problem: headless Edge's `--dump-dom` printed nothing from Git Bash → used Chrome
+`--screenshot` instead.
+
+---
+
+## 2026-11-22 — Team docs: per-person docs + `CONTRIBUTING.md`
+
+- Six docs (`api-contract-{orders,portal,technicians}.md`, `test-plan-*.md`) with the same
+  headings, one per person → no edit conflicts, consistent format.
+- `CONTRIBUTING.md`: folder ownership table, list of shared files that change only by PR,
+  branch/PR rules (merge commits, no squash), how to import the shared helpers, Node ≥ 20,
+  how to generate a strong `JWT_SECRET`, run all tests with `node --test`.

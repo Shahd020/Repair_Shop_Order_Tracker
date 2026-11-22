@@ -1,0 +1,16 @@
+# API contract — Service 1 (orders-service)
+Owner: Shahd Moharam
+
+Base path(s): `/api/auth`, `/api/orders`
+All errors: `{ "error": { "code": "...", "message": "...", "field": "..." } }` (`field` only on 400s about one input).
+Auth: `Authorization: Bearer <JWT>` unless the endpoint says "public".
+
+## Endpoints
+<!-- Copy this block per endpoint.
+
+### METHOD /api/path
+- **Who:** admin | technician | public
+- **Request:** headers, query params, JSON body (with an example)
+- **Success:** status + example response body
+- **Errors:** status + code + when it happens
+-->

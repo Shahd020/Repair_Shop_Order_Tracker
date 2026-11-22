@@ -1,0 +1,19 @@
+{
+  "name": "repair-shop-shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared backend helpers for all Repair Shop Order Tracker services (Team 02)",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "db:check": "node scripts/db-check.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
+    "bcryptjs": "^3.0.3",
+    "jsonwebtoken": "^9.0.3"
+  }
+}

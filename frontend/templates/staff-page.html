@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- COPY THIS FILE to make a staff page, e.g. admin/orders.html + admin/orders.js.
+       Change: <title>, the top bar text/button, the script src, and the pages-*.css file. -->
+  <title>Page title · Repair Shop</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <!-- your own page styles (one file per person): pages-orders.css / pages-portal.css / pages-technicians.css -->
+</head>
+<body>
+  <div class="app">
+    <!-- layout.js inserts the sidebar here -->
+    <main class="main" id="main">
+      <div class="topbar">
+        <div>
+          <h1>Page title</h1>
+          <p id="page-subtitle">Short subtitle, e.g. "23 open · 3 overdue"</p>
+        </div>
+        <!-- ONE primary action per page (or none) -->
+        <button class="btn primary" type="button" id="primary-action">+ Main action</button>
+      </div>
+
+      <div id="page-message"></div> <!-- banner for errors that affect the whole page -->
+
+      <div class="panel">
+        <p class="muted">Page content goes here.</p>
+      </div>
+    </main>
+  </div>
+  <!-- No inline <script>: the CSP only allows script files from our own site. -->
+  <script type="module" src="/templates/staff-page.js"></script>
+</body>
+</html>
