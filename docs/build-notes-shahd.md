@@ -195,3 +195,20 @@ all three services phrase errors the same way.
 
 **Tests:** 11 tests (`node --test` from `services/shared` — with no path it finds all test
 files; this form works on Node 18–24, unlike passing a folder).
+
+---
+
+## 2026-11-22 — Shared backend, part 3: `statusRules.js`
+
+**What:** the repair workflow as a table (`TRANSITIONS`: from-status → allowed next
+statuses). `isAllowed(from, to)`, `nextStatuses(from)` (used to show only valid buttons),
+`assertTransition(from, to)` (throws 400 `INVALID_TRANSITION`, or 400 on field `status` for an
+unknown value) and `CLOSED_STATUSES` (collected, returned_unrepaired, cancelled).
+
+**Why one shared file:** three services change statuses (my PATCH, Engy's quote decision,
+Jomana's active-job count). If each had its own copy, they could disagree. `CLOSED_STATUSES`
+defines both "not overdue" and "not an active job", so those can't drift either.
+
+**Decision:** the rules are data (a lookup table), not a chain of if-statements — easier to
+read, and the test checks all 64 from→to combinations against the spec.
+Arrays are frozen and `nextStatuses` returns a copy, so no caller can change the rules.
