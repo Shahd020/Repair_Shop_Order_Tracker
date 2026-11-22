@@ -74,3 +74,35 @@ Sections of the file:
      stepper text use `--ink-2` (6.4:1).
    - Diagnosing badge text #8A6D00 was 4.42:1 → `--st-diagnosing-text` #846800 (4.77:1).
    - Banner link #C94A08 on the tint was 4.06:1 → uses `--accent-btn-hover` (5.4:1).
+
+---
+
+## 2026-11-22 — Shared UI foundation, part 2: `components.css`
+
+**What:** every reusable piece of the UI, built once so all three services share it:
+utilities, brand mark, status/priority badges, buttons, form fields, toast, banner,
+confirm dialog, empty state, skeleton, stat tiles, timeline, quote table, data table,
+staff app shell (sidebar + top bar + filters) and the customer portal (stepper, quote card).
+
+**Decisions**
+- **Badges are keyed on the exact database status**: `<span class="badge"
+  data-status="awaiting_approval">`. The CSS colours it, so nobody needs a separate
+  status→class table. The guide's names (`.awaiting`, `.repair`, `.stopped`) were short
+  but could clash with other classes; `returned_unrepaired` and `cancelled` both use the
+  "stopped" red. Notification statuses (queued/sent/failed) reuse the same colours.
+- **Accessibility built into the markup patterns:**
+  - active nav link uses `aria-current="page"`, current stepper step uses `aria-current="step"`
+    — the style comes from the same attribute a screen reader announces;
+  - the overdue toggle is a real `<input type="checkbox">` drawn as a switch, so keyboard
+    and screen readers work without extra JavaScript (the guide's version was just an `<i>`);
+  - error state = `aria-invalid="true"` + `.has-error`, message linked with `aria-describedby`;
+  - confirm dialog uses the native `<dialog>` element (`showModal()`): it traps focus and
+    Esc closes it — replaces the banned browser `confirm()`.
+- **Tables are wrapped in `.table-wrap`** — `border-radius` doesn't work on a table with
+  collapsed borders, so the wrapper draws the rounded border and also scrolls if too wide.
+- **Toggle "on" colour is `--ink`** (dark), not accent — accent is reserved for the one
+  main action. The guide's mock-up used grey and never showed the knob moving.
+- **Mono numbers use weight 500**: we only have Plex Mono 400/500, so 600 would be faked
+  by the browser.
+- Layout shells (sidebar, portal) live here, not in `pages.css`, because all three services
+  use the same shell. `pages.css` is only for one-off page layouts.
