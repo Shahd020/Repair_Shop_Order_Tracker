@@ -212,3 +212,25 @@ defines both "not overdue" and "not an active job", so those can't drift either.
 **Decision:** the rules are data (a lookup table), not a chain of if-statements — easier to
 read, and the test checks all 64 from→to combinations against the spec.
 Arrays are frozen and `nextStatuses` returns a copy, so no caller can change the rules.
+
+---
+
+## 2026-11-22 — Shared backend, part 4: `db.js` (Neon Postgres)
+
+**What:** `query(text, params)` → rows, `queryOne` → one row or `null`,
+`transaction([{text, params}, ...])` → all statements succeed or none are saved,
+`checkConnection()` → database time (`npm run db:check` from `services/shared`).
+
+**Decisions**
+- **Neon HTTP driver** (`@neondatabase/serverless`, `neon()`): each query is one HTTPS request,
+  no open connection to manage — ideal for Lambda, which freezes between requests.
+- **`DATABASE_URL` is read on first use**, not at load time, so the Secrets Manager loader can
+  set it at Lambda start-up before any query runs. Missing URL → clear error in the log,
+  generic 500 to the client.
+- **Always `$1, $2` parameters**, never string-joined SQL → prevents SQL injection.
+- Limitation to remember: Neon HTTP transactions send all statements at once, so one
+  statement can't use the JS result of a previous one — use `RETURNING`/sub-selects in SQL.
+
+**Tests:** "missing URL gives a clear error" always runs; a live test (connect, parameterised
+query, transaction) runs only when `DATABASE_URL` is set — skipped tonight because the Neon
+database isn't set up yet (Jomana).
