@@ -335,3 +335,13 @@ sees 4 links + counts; technician sees Orders + My jobs; logged-out visitor is r
 `/index.html` (the login page, which comes with the login route in orders-service).
 Problem: headless Edge's `--dump-dom` printed nothing from Git Bash → used Chrome
 `--screenshot` instead.
+
+---
+
+## 2026-11-22 — Team docs: per-person docs + `CONTRIBUTING.md`
+
+- Six docs (`api-contract-{orders,portal,technicians}.md`, `test-plan-*.md`) with the same
+  headings, one per person → no edit conflicts, consistent format.
+- `CONTRIBUTING.md`: folder ownership table, list of shared files that change only by PR,
+  branch/PR rules (merge commits, no squash), how to import the shared helpers, Node ≥ 20,
+  how to generate a strong `JWT_SECRET`, run all tests with `node --test`.
