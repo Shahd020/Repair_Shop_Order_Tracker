@@ -47,6 +47,9 @@ Use classes from `components.css`; put page-only styles in your `pages-*.css`.
 - **Node 20 or newer** (the Neon driver needs ≥ 19).
 - Copy `.env.example` → `.env`. `JWT_SECRET` must be at least 32 characters:
   `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+- Seed test password: ask the team privately
+- Database (DEV ONLY — reset deletes all data), from the repo root:
+  `node database/run-sql.js database/reset.sql --yes` → `node database/run-sql.js database/schema.sql` → `node database/run-sql.js database/seed.sql`
 - Run all tests from the repo root: `node --test`
 - Serve the frontend on port 5500 (8080 is taken on one of our laptops).
 
