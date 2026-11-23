@@ -3,6 +3,10 @@
 -- REPAIR SHOP ORDER TRACKER
 -- Team 02 - Shared Database Schema
 -- PostgreSQL / Neon
+-- Original schema: Jomana Hany (PR #2). Review fixes (Shahd): INTEGER ids
+-- (Neon returns BIGINT to JavaScript as strings), RS- tracking code format,
+-- fixed device types, possibly_abandoned, notifications.created_at,
+-- device_photos index. To apply changes to existing tables run reset.sql first.
 -- =====================================================
 
 -- =====================================================
@@ -11,7 +15,7 @@
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS users (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
@@ -27,7 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS customers (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     phone VARCHAR(20) NOT NULL,
     email VARCHAR(255),
@@ -41,9 +45,10 @@ CREATE TABLE IF NOT EXISTS customers (
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS technicians (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id BIGINT NOT NULL UNIQUE,
-    specialization VARCHAR(30) NOT NULL,
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL UNIQUE,
+    specialization VARCHAR(30) NOT NULL
+        CHECK (specialization IN ('phone', 'laptop', 'tablet', 'console')),
     max_active_jobs INTEGER NOT NULL DEFAULT 5
         CHECK (max_active_jobs BETWEEN 1 AND 10),
     is_available BOOLEAN NOT NULL DEFAULT TRUE,
@@ -61,11 +66,15 @@ CREATE TABLE IF NOT EXISTS technicians (
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS repair_orders (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    tracking_code VARCHAR(50) NOT NULL UNIQUE,
-    customer_id BIGINT NOT NULL,
-    technician_id BIGINT,
-    device_type VARCHAR(30) NOT NULL,
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    -- "RS-" + 6 characters from 2-9 and A-Z without I and O (no 0/O/1/I mix-ups)
+    tracking_code VARCHAR(9) NOT NULL UNIQUE
+        CHECK (tracking_code ~ '^RS-[2-9A-HJ-NP-Z]{6}$'),
+    customer_id INTEGER NOT NULL,
+    technician_id INTEGER,
+    -- must match technicians.specialization exactly (used for assignment)
+    device_type VARCHAR(30) NOT NULL
+        CHECK (device_type IN ('phone', 'laptop', 'tablet', 'console')),
     device_model VARCHAR(100) NOT NULL,
     serial_number VARCHAR(100) NOT NULL,
     issue_description TEXT NOT NULL,
@@ -88,6 +97,8 @@ CREATE TABLE IF NOT EXISTS repair_orders (
     due_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     collected_at TIMESTAMPTZ,
+    -- set by the pickup-reminders job when a device waits > 7 days (Service 2)
+    possibly_abandoned BOOLEAN NOT NULL DEFAULT FALSE,
 
     CONSTRAINT fk_orders_customer
         FOREIGN KEY (customer_id)
@@ -107,9 +118,9 @@ CREATE TABLE IF NOT EXISTS repair_orders (
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS status_history (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    order_id BIGINT NOT NULL,
-    changed_by BIGINT,
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id INTEGER NOT NULL,
+    changed_by INTEGER,
     from_status VARCHAR(30)
         CHECK (from_status IS NULL OR from_status IN (
             'received',
@@ -152,8 +163,8 @@ CREATE TABLE IF NOT EXISTS status_history (
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS quotes (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    order_id BIGINT NOT NULL UNIQUE,
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id INTEGER NOT NULL UNIQUE,
     diagnosis TEXT NOT NULL,
     parts_cost NUMERIC(12, 2) NOT NULL DEFAULT 0
         CHECK (parts_cost >= 0),
@@ -183,11 +194,11 @@ CREATE TABLE IF NOT EXISTS quotes (
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS device_photos (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    order_id BIGINT NOT NULL,
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id INTEGER NOT NULL,
     s3_key TEXT NOT NULL,
     content_type VARCHAR(100) NOT NULL,
-    uploaded_by BIGINT,
+    uploaded_by INTEGER,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     CONSTRAINT fk_photos_order
@@ -208,8 +219,8 @@ CREATE TABLE IF NOT EXISTS device_photos (
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS notifications (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    order_id BIGINT NOT NULL,
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id INTEGER NOT NULL,
     type VARCHAR(50) NOT NULL,
     recipient_email VARCHAR(255) NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'queued'
@@ -218,6 +229,7 @@ CREATE TABLE IF NOT EXISTS notifications (
         CHECK (attempts >= 0),
     last_error TEXT,
     sent_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     CONSTRAINT fk_notifications_order
         FOREIGN KEY (order_id)
@@ -232,9 +244,9 @@ CREATE TABLE IF NOT EXISTS notifications (
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS ratings (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    order_id BIGINT NOT NULL UNIQUE,
-    technician_id BIGINT NOT NULL,
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id INTEGER NOT NULL UNIQUE,
+    technician_id INTEGER NOT NULL,
     score INTEGER NOT NULL
         CHECK (score BETWEEN 1 AND 5),
     comment TEXT,
@@ -274,6 +286,9 @@ CREATE INDEX IF NOT EXISTS idx_orders_due_at
 CREATE INDEX IF NOT EXISTS idx_history_order_id
     ON status_history(order_id);
 
+
+CREATE INDEX IF NOT EXISTS idx_photos_order_id
+    ON device_photos(order_id);
 
 CREATE INDEX IF NOT EXISTS idx_notifications_order_id
     ON notifications(order_id);
