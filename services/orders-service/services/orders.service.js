@@ -16,7 +16,10 @@ function toOrder(row) {
     status: row.status,
     priority: row.priority,
     isWarranty: row.is_warranty,
-    isOverdue: new Date(row.due_at) < new Date() && !CLOSED_STATUSES.includes(row.status),
+    // Calculated by the database (one clock) when the query provides it.
+    isOverdue: row.is_overdue !== undefined
+      ? row.is_overdue
+      : new Date(row.due_at) < new Date() && !CLOSED_STATUSES.includes(row.status),
     device: { type: row.device_type, model: row.device_model, serialNumber: row.serial_number },
     issueDescription: row.issue_description,
     initialEstimate: Number(row.initial_estimate),
@@ -26,7 +29,9 @@ function toOrder(row) {
       phone: row.customer_phone,
       email: row.customer_email,
     },
-    technicianId: row.technician_id,
+    technician: row.technician_id
+      ? { id: row.technician_id, name: row.technician_name || null }
+      : null,
     dueAt: row.due_at,
     createdAt: row.created_at,
     collectedAt: row.collected_at,
@@ -121,4 +126,92 @@ async function createOrder(input, adminUserId) {
   return null; // not reached
 }
 
-module.exports = { createOrder, toOrder, PRIORITY_DAYS, WARRANTY_DAYS };
+// ---------------------------------------------------------------------------
+// LIST ORDERS (GET /api/orders)
+// ---------------------------------------------------------------------------
+const MAX_ROWS = 500; // safety cap so the list can never grow without limit
+
+// $1 is ALWAYS the list of closed statuses (from statusRules.js — never duplicated here).
+const OVERDUE_SQL = '(o.due_at < NOW() AND NOT (o.status = ANY($1)))';
+
+/** Make % and _ in a search term literal (in LIKE they mean "anything"). */
+function escapeLike(text) {
+  return text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+/**
+ * Turn the validated filters into a WHERE clause + parameter list.
+ * Values are NEVER put into the SQL text — only placeholders ($2, $3...) — so user input
+ * can't change the query (no SQL injection). Pure function → unit-tested without a database.
+ */
+function buildListFilters({ status, priority, overdue, search } = {}) {
+  const params = [CLOSED_STATUSES];
+  const conditions = [];
+
+  if (status) {
+    params.push(status);
+    conditions.push(`o.status = $${params.length}`);
+  }
+  if (priority) {
+    params.push(priority);
+    conditions.push(`o.priority = $${params.length}`);
+  }
+  if (overdue === true) conditions.push(OVERDUE_SQL);
+  if (overdue === false) conditions.push(`NOT ${OVERDUE_SQL}`);
+  if (search) {
+    params.push(`%${escapeLike(search)}%`);
+    const p = `$${params.length}`;
+    // ILIKE = case-insensitive; one search box looks in five columns.
+    conditions.push(`(o.tracking_code ILIKE ${p} ESCAPE '\\' OR c.name ILIKE ${p} ESCAPE '\\'
+      OR c.phone ILIKE ${p} ESCAPE '\\' OR o.serial_number ILIKE ${p} ESCAPE '\\'
+      OR o.device_model ILIKE ${p} ESCAPE '\\')`);
+  }
+
+  return {
+    where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '',
+    params,
+  };
+}
+
+/**
+ * List orders matching the filters, plus a summary of ALL orders (for the top bar
+ * "23 open · 3 overdue" and the sidebar count, which must not change with the filters).
+ * Sorted like the style guide table: open orders first, overdue at the top, then nearest due date.
+ */
+async function listOrders(filters) {
+  const { where, params } = buildListFilters(filters);
+
+  const listSql = `
+    SELECT o.*,
+           c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
+           u.name AS technician_name,
+           ${OVERDUE_SQL} AS is_overdue
+      FROM repair_orders o
+      JOIN customers c ON c.id = o.customer_id
+      LEFT JOIN technicians t ON t.id = o.technician_id
+      LEFT JOIN users u ON u.id = t.user_id
+      ${where}
+     ORDER BY (o.status = ANY($1)) ASC,
+              ${OVERDUE_SQL} DESC,
+              o.due_at ASC,
+              o.id ASC
+     LIMIT ${MAX_ROWS}`;
+
+  const summarySql = `
+    SELECT count(*)::int AS total,
+           count(*) FILTER (WHERE NOT (o.status = ANY($1)))::int AS open,
+           count(*) FILTER (WHERE ${OVERDUE_SQL})::int AS overdue
+      FROM repair_orders o`;
+
+  // Both queries at the same time (two HTTPS requests to Neon in parallel).
+  const [rows, summary] = await Promise.all([
+    db.query(listSql, params),
+    db.queryOne(summarySql, [CLOSED_STATUSES]),
+  ]);
+
+  return { orders: rows.map(toOrder), summary };
+}
+
+module.exports = {
+  createOrder, listOrders, buildListFilters, escapeLike, toOrder, PRIORITY_DAYS, WARRANTY_DAYS,
+};

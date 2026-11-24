@@ -9,6 +9,9 @@ const controller = require('../controllers/orders.controller');
 
 const router = express.Router();
 
+// GET /api/orders?status=&priority=&overdue=&search= — list (admin and technicians)
+router.get('/', requireAuth, requireRole('admin', 'technician'), asyncHandler(controller.list));
+
 // POST /api/orders — register a new repair order (admin only)
 router.post('/', requireAuth, requireRole('admin'), requireJson, asyncHandler(controller.create));
 

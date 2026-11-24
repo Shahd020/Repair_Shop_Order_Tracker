@@ -1,6 +1,7 @@
 // Controller = check the input, call the service, choose the response.
 const v = require('../../shared/validate');
 const ordersService = require('../services/orders.service');
+const { STATUSES } = require('../../shared/statusRules');
 
 const DEVICE_TYPES = ['phone', 'laptop', 'tablet', 'console']; // same list as the DB CHECK
 const PRIORITIES = ['Low', 'Medium', 'High'];
@@ -39,4 +40,21 @@ async function create(req, res) {
   res.status(201).json(order);
 }
 
-module.exports = { create };
+// GET /api/orders?status=&priority=&overdue=&search=   (admin, technician)
+async function list(req, res) {
+  const query = req.query;
+  // A misspelled filter (?prioirty=High) would otherwise be ignored silently and return everything.
+  v.allowOnly(query, ['status', 'priority', 'overdue', 'search']);
+
+  const filters = {
+    status: v.oneOf(query, 'status', STATUSES, { label: 'Status', required: false }),
+    priority: v.oneOf(query, 'priority', PRIORITIES, { label: 'Priority', required: false }),
+    overdue: v.boolean(query, 'overdue', { label: 'Overdue', required: false }), // "true"/"false"
+    search: v.string(query, 'search', { label: 'Search', max: 100, required: false }),
+  };
+
+  const result = await ordersService.listOrders(filters);
+  res.status(200).json(result);
+}
+
+module.exports = { create, list };

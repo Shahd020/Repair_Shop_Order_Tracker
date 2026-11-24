@@ -91,9 +91,43 @@ Local base URL: `http://localhost:3001`. JSON uses camelCase. Every POST/PATCH n
     "device": { "type": "phone", "model": "iPhone 13", "serialNumber": "SN-PHONE-001" },
     "issueDescription": "Screen flickers again", "initialEstimate": 500,
     "customer": { "id": 7, "name": "Test Customer", "phone": "01099990001", "email": "test@example.test" },
-    "technicianId": null,
+    "technician": null,
     "dueAt": "2026-11-26T20:02:55.228Z", "createdAt": "2026-11-24T20:02:55.228Z", "collectedAt": null
   }
   ```
+  `technician` is `{ "id": 2, "name": "Omar Ali" }` once assigned (Service 3), else `null`.
 - **Errors:** 400 `VALIDATION_ERROR` / `INVALID_JSON` · 401 `UNAUTHORIZED` (no/invalid/expired
   token) · 403 `FORBIDDEN` (technician) · 415 `UNSUPPORTED_MEDIA_TYPE` · 500 `INTERNAL_ERROR`
+
+---
+
+### GET /api/orders?status=&priority=&overdue=&search=
+- **Who:** admin, technician.
+- **Query (all optional, can be combined):**
+  | Param | Values |
+  |---|---|
+  | `status` | one of the 8 statuses (exact, lower-case), e.g. `in_repair` |
+  | `priority` | `Low` \| `Medium` \| `High` |
+  | `overdue` | `true` = open orders past `dueAt`; `false` = all others |
+  | `search` | 1–100 characters; case-insensitive "contains" on tracking code, customer name, phone, serial number, device model. `%` and `_` are searched literally |
+  | anything else | 400 `Unknown field "…"` (catches typos like `prioirty`) |
+- **Sorting:** open orders first → overdue first → nearest `dueAt` first. Max 500 rows.
+- **Success 200:**
+  ```json
+  {
+    "orders": [
+      { "id": 12, "trackingCode": "RS-B7F4NQ", "status": "ready_for_pickup", "priority": "Low",
+        "isWarranty": false, "isOverdue": true,
+        "device": { "type": "laptop", "model": "MacBook Air", "serialNumber": "SN-LAPTOP-004" },
+        "issueDescription": "Trackpad not working", "initialEstimate": 1600,
+        "customer": { "id": 6, "name": "Farida Ahmed", "phone": "01010000006", "email": "farida@example.test" },
+        "technician": { "id": 2, "name": "Omar Ali" },
+        "dueAt": "…", "createdAt": "…", "collectedAt": null }
+    ],
+    "summary": { "total": 15, "open": 11, "overdue": 2 }
+  }
+  ```
+  `summary` always counts **all** orders (not just the filtered ones) — for the top bar
+  "11 open · 2 overdue" and the sidebar count.
+- **Errors:** 400 `VALIDATION_ERROR` (bad value or unknown param, with `field`) ·
+  401 `UNAUTHORIZED` · 403 `FORBIDDEN` · 500 `INTERNAL_ERROR`

@@ -414,3 +414,41 @@ Real create with serial `sn-phone-001` → 201, `isWarranty: true` (seed RS-7K4Q
 2 days ago), `dueAt` = created + 2 days (High), serial saved as `SN-PHONE-001`, history row
 `null → received` by admin. All 57 repo tests pass.
 Test order **RS-3HQ356** (id 13, customer "Test Customer") stays in Neon until the next re-seed.
+
+---
+
+## 2026-11-24 — Phase 1, endpoint 3: `GET /api/orders` with filters
+
+**What:** the list for the Orders screen (admin + technician). Optional, combinable filters
+`status`, `priority`, `overdue=true|false`, `search` (tracking code, customer name, phone,
+serial, device model). Response `{ orders, summary }`.
+
+**How the filters become SQL — `buildListFilters()`:** each filter that is present adds one
+condition with a numbered placeholder (`o.status = $2`) and pushes the VALUE into `params`.
+User input never goes into the SQL text, so it can't change the query (SQL injection) — a unit
+test sends `x'; DROP TABLE repair_orders; --` and checks it only appears in `params`.
+It's a pure function (no database), so it's unit-tested on its own.
+
+**Decisions**
+- **Search** uses `ILIKE '%term%'` (case-insensitive "contains") on 5 columns with ONE
+  placeholder. `%` and `_` are wildcards in LIKE, so `escapeLike()` makes them literal —
+  searching `%` returns nothing instead of everything.
+- **Overdue is calculated in SQL** (`due_at < NOW()` and not closed), with the closed list
+  passed as `$1` from `statusRules.CLOSED_STATUSES` — never copied into this service.
+- **Sorting like the style guide table:** open first → overdue at the top → nearest due date.
+- **`summary` counts ALL orders** (open, overdue, total), not the filtered ones — the top bar
+  and sidebar must not change when a filter is applied. Runs in parallel with the list
+  (`Promise.all` → two HTTPS requests to Neon at once).
+- **Unknown query params are rejected** (`allowOnly`) — a typo like `?prioirty=High` would
+  otherwise silently return everything.
+- **Safety cap of 500 rows** (no pagination needed for one shop).
+- **Response change:** orders now carry `technician: { id, name }` (for the table's
+  Technician column) instead of `technicianId`; `isOverdue` comes from the database clock.
+
+**Tested:** 6 unit tests (placeholders, overdue, 5-column search, SQL-injection attempt,
+`escapeLike`). Live (read-only): all 15 orders sorted correctly (2 overdue on top, closed at
+the bottom); technician token allowed; `overdue=true` → 2; `status=ready_for_pickup` → 2;
+`search=mariam` → 3; `search=sn-phone-001` → 4; combined filters → 3; `search=%` → 0; summary
+`{ total 15, open 11, overdue 2 }` unchanged by every filter. Errors: no token 401; bad/
+wrong-case/repeated status, misspelled param, `overdue=yes`, 101-character search → 400 with
+`field`. All 63 repo tests pass.
