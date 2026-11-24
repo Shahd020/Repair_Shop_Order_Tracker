@@ -345,3 +345,72 @@ Problem: headless Edge's `--dump-dom` printed nothing from Git Bash → used Chr
 - `CONTRIBUTING.md`: folder ownership table, list of shared files that change only by PR,
   branch/PR rules (merge commits, no squash), how to import the shared helpers, Node ≥ 20,
   how to generate a strong `JWT_SECRET`, run all tests with `node --test`.
+
+---
+
+## 2026-11-24 — Phase 1, endpoint 1: `POST /api/auth/login` (branch `feature/orders-service`)
+
+**What:** the orders-service skeleton (Lab 7 structure) and the login endpoint.
+- `app.js` builds the Express app **without** `listen()`; `server.js` calls `listen(3001)` on my
+  laptop; Phase 3's `lambda.js` will wrap the same `app.js` with `serverless-http`.
+- `routes/auth.routes.js` → `controllers/auth.controller.js` → `services/auth.service.js`:
+  the route picks the middleware (`requireJson`), the controller validates the body
+  (`allowOnly`, `email`, `password`), the service queries Neon and checks the password.
+- `npm run dev` = `node --watch --env-file=../../.env server.js` — Node's built-in `.env`
+  loading and auto-restart, so no `dotenv`/`nodemon` packages.
+- New shared `services/shared/cors.js`: the browser blocks responses from another origin unless
+  the API allows it. Allow-list from `ALLOWED_ORIGINS`; preflight `OPTIONS` answered with 200
+  (204 is not in our allowed status list); unknown origins get no CORS header. 5 tests.
+
+**Security decisions (oral-exam points)**
+- **Same 401 message** for unknown email and wrong password → nobody can find out which emails
+  are registered.
+- **Dummy bcrypt hash for unknown emails** → both cases do one DB query + one bcrypt compare, so
+  response time doesn't reveal it either. Measured: both ~0.14–0.37 s; the bigger outliers were
+  Neon network latency, not the code.
+- **Password never trimmed** (spaces can be part of it); only checked for presence and length.
+- `app.disable('x-powered-by')` → responses don't advertise Express.
+- Response includes `technicianId` (technicians have their own id in the `technicians` table),
+  so the frontend's "My jobs" page knows which id to ask for.
+
+**Tested (curl):** wrong password / unknown email → 401 same message; missing/invalid email,
+missing password, unknown field → 400 with `field`; broken JSON → 400 `INVALID_JSON`; form data
+→ 415; unknown route → 404; CORS preflight from :5500 allowed, other origin gets no header;
+no `X-Powered-By`. All 53 repo tests pass.
+
+---
+
+## 2026-11-24 — Phase 1, endpoint 2: `POST /api/orders`
+
+**What:** an admin registers a repair. `routes/orders.routes.js` (auth → role → JSON) →
+`controllers/orders.controller.js` (validates 9 fields) → `services/orders.service.js`.
+New `services/trackingCode.js` makes the codes.
+
+**How it works — one SQL statement with CTEs** (`WITH name AS (...)` = named steps):
+`existing` customer by phone → `new_customer` (insert only if none) → `customer` →
+`warranty` (same serial collected in the last 30 days?) → `new_order` (due date from priority) →
+`history` (first `status_history` row). Postgres runs ONE statement atomically, so there can
+never be an order without its history row, or a customer without an order — and it's one
+round trip to Neon. (Neon's HTTP transactions can't pass a value from one statement to the
+next; CTEs can.)
+
+**Decisions**
+- **Tracking code** `RS-` + 6 characters from 32 look-alike-free characters (no 0/O/1/I) →
+  ~1 billion codes. Made with `crypto.randomInt` (secure), not `Math.random` (predictable), so
+  nobody can guess another customer's code. If a code already exists (unique violation `23505`),
+  the service tries a new one (max 5 times).
+- **Due date and warranty calculated in SQL with `NOW()`** → one clock (the database's), not my laptop's.
+- **Serials stored in capitals** → `sn-phone-001` and `SN-PHONE-001` count as the same device for warranty.
+- **Customer matched by phone**; an existing customer is reused unchanged (no silent overwrite).
+- **Flat request body** (`customerName`, `customerPhone`…) → each 400 `field` is exactly the form
+  input's name, so `ui.js` can show the message under the right input.
+- Middleware order: `requireAuth` (401) → `requireRole('admin')` (403) → `requireJson` (415),
+  so an anonymous user never learns anything about the body rules.
+
+**Tested:** 4 unit tests for tracking codes (format, no look-alikes, randomness). API:
+no token → 401, technician → 403, bad token → 401, not JSON → 415, 8 validation cases → 400
+with the right `field` (incl. `"Phone"` with a capital, estimate −200, sneaky `status` field).
+Real create with serial `sn-phone-001` → 201, `isWarranty: true` (seed RS-7K4Q9P collected
+2 days ago), `dueAt` = created + 2 days (High), serial saved as `SN-PHONE-001`, history row
+`null → received` by admin. All 57 repo tests pass.
+Test order **RS-3HQ356** (id 13, customer "Test Customer") stays in Neon until the next re-seed.
