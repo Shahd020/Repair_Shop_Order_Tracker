@@ -487,3 +487,57 @@ RS-7K4Q9P collected → full 6-step timeline with names; RS-W5G8DT diagnosing �
 returned_unrepaired + cancelled, quote null; RS-T6B2KD cancelled → no buttons; technician token
 → 200. Errors: 9999 → 404; abc / 0 / -5 / 2.5 → 400 `field: id`; no token → 401.
 All 68 repo tests pass.
+
+---
+
+## 2026-11-25 — Shared pieces for the team: status change, events, login page, setup guide
+
+### `services/shared/statusChange.js` — `applyStatusChange({ orderId, toStatus, changedBy, client })`
+The ONE way any service changes a status (my PATCH, my quote, Engy's quote decision). In one
+**interactive transaction**: `SELECT … FOR UPDATE` (locks the row — a second request for the same
+order waits) → `statusRules.assertTransition` → `UPDATE repair_orders` (+ `collected_at` when
+collected) → `INSERT status_history` → `COMMIT`; any error → `ROLLBACK`. `changedBy = null` means
+the customer. Passing `client` lets the caller do more work in the SAME transaction (Engy: update
+the quote decision together with the status).
+- **Why a new `db.withTransaction()`:** Neon's HTTP transactions send all statements at once, so
+  you can't read the status, decide in JS, then write. The WebSocket `Client` can. One connection
+  per transaction, closed afterwards (safe in Lambda). Node 20 has no built-in WebSocket → `ws`.
+- **Tests:** 6 unit tests with a fake client (exact query order, collected flag, customer = NULL,
+  forbidden move writes nothing, 404, bad input) + 2 **live** tests on Neon inside a transaction
+  that is always rolled back (RS-H8N3RW → collected sets `collected_at` + history; afterwards the
+  row is unchanged).
+
+### `services/shared/events.js` — `publishOrderEvent(change)` + `docs/events.md`
+Publishes `ORDER_STATUS_CHANGED` `{ type, eventId, orderId, trackingCode, fromStatus, toStatus,
+changedAt, changedBy }` to SNS `order-events` (`SNS_TOPIC_ARN`, `AWS_ENDPOINT_URL`).
+- **Publish AFTER the commit** — otherwise a failed commit could still send an email.
+- **A failed publish never fails the request:** the change is already saved; throwing would show
+  "failed" for something that succeeded and a retry would get `INVALID_TRANSITION`. It logs one JSON
+  line `ORDER_EVENT_PUBLISH_FAILED` and returns `{ published: false }`. (Later improvement: outbox table.)
+- `eventId` (UUID) lets the consumer skip a duplicate delivery (SQS is "at least once").
+- **Problem solved:** the AWS SDK's connection-refused error has an EMPTY message, so the log said
+  `"error":""` → now falls back to `err.code` (`ECONNREFUSED`).
+- **Tested:** 4 unit tests (fake SNS) + end to end on Floci: published → received from
+  `notification-queue` with `JSON.parse(JSON.parse(body).Message)`, same `eventId` → deleted.
+
+### Login page — `frontend/index.html`, `frontend/js/login.js`, styles in `pages-orders.css`
+Email + password (labels above, required `*`, format hint), inline validation on blur, button
+"Signing in…" and disabled during the request, `POST /api/auth/login` via `api.js` with
+`auth: false`, `saveSession(token, user)` (what `api.js`/`layout.js` read), then
+`homeFor(role)`: admin → `/admin/orders.html`, technician → `/technician/jobs.html` (placeholders
+until Phase 2; the technician one is Jomana's to replace). 401 → the backend's message in a red
+banner, password cleared; 400 → message under the field; `?expired=1` → "Your session has expired."
+- **Tested in headless Chrome via the DevTools protocol** (8 checks: title, expired banner,
+  "Enter your email." / "Enter your password.", invalid email on blur, loading state, 401 banner
+  "Email or password is incorrect.", redirect + active nav for admin and technician). Screenshots
+  match the style guide.
+- **Found:** port 5500 was taken by VS Code **Live Server**, serving the WHOLE repo on all network
+  interfaces (it hides `.env`, but `floci-data/` and `services/` were reachable), and from the repo
+  root our `/css/...` paths break. README now serves only `frontend/` on `127.0.0.1:5500` with
+  `npx http-server`. CORS confirmed: a page on port 5501 is blocked by the browser.
+
+### README "Run it locally" + `.env.example`
+Floci + infra steps, installs, the 3 services + frontend with ports, seed logins ("ask the team
+privately" for the password), how to get a token (Postman + Git Bash), tests. `.env.example` now has
+the local test values (SNS topic ARN, `NOTIFICATION_QUEUE_URL`, SES sender, Cloudflare's public
+Turnstile TEST secret) — only `DATABASE_URL` and `JWT_SECRET` stay empty.
