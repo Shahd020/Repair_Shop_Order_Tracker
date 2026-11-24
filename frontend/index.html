@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Repair Shop Order Tracker</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages-orders.css">
+</head>
+<body class="login-body">
+  <main class="login" id="main">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">RS</span>
+      <div>
+        <div class="brand-name">Order Tracker</div>
+        <div class="muted small">Repair shop staff</div>
+      </div>
+    </div>
+
+    <section class="panel login-panel" aria-labelledby="login-title">
+      <h1 id="login-title">Sign in</h1>
+      <p class="muted">Use your workshop account. Customers can
+        <a href="/track/">track a repair</a> without signing in.</p>
+
+      <!-- Banner for session expired / wrong password / server problems -->
+      <div id="login-message"></div>
+
+      <form id="login-form">
+        <div class="field">
+          <label for="email">Email <em>*</em></label>
+          <input id="email" name="email" type="email" autocomplete="username" required maxlength="254"
+                 data-error-required="Enter your email."
+                 data-error="Enter a valid email address, e.g. name@repairshop.test"
+                 aria-describedby="email-hint">
+          <small class="field-hint" id="email-hint">e.g. name@repairshop.test</small>
+        </div>
+
+        <div class="field">
+          <label for="password">Password <em>*</em></label>
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 required maxlength="128" data-error-required="Enter your password."
+                 aria-describedby="password-hint">
+          <small class="field-hint" id="password-hint">Forgotten it? Ask the shop admin.</small>
+        </div>
+
+        <button class="btn primary block" type="submit" id="login-button">Sign in</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- No inline <script>: the CSP only allows script files from our own site. -->
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>
