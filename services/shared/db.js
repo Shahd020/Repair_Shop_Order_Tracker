@@ -15,7 +15,8 @@
 //       params: [id, userId, from, to] },
 //   ]);   // all succeed together or none are saved
 // =====================================================================
-const { neon } = require('@neondatabase/serverless');
+const { neon, Client, neonConfig } = require('@neondatabase/serverless');
+const ws = require('ws');
 
 let sql = null; // created on first use, then reused (kept in memory between Lambda requests)
 
@@ -57,6 +58,43 @@ async function transaction(statements) {
   return db.transaction(statements.map(({ text, params = [] }) => db.query(text, params)));
 }
 
+/**
+ * INTERACTIVE transaction: read, decide in JavaScript, then write — all inside one
+ * BEGIN … COMMIT. Needed when a later statement depends on what an earlier one returned
+ * (e.g. "read the current status, check it with statusRules, then update").
+ *
+ *   const result = await db.withTransaction(async (client) => {
+ *     const { rows } = await client.query('SELECT … FOR UPDATE', [id]);
+ *     …
+ *     return something;        // → COMMIT, and withTransaction returns it
+ *   });                        // any error thrown inside → ROLLBACK, error re-thrown
+ *
+ * Uses Neon's WebSocket Client (one connection per transaction, closed afterwards — safe
+ * in Lambda, which may freeze between requests). Node 20 has no built-in WebSocket, so the
+ * `ws` package provides it.
+ */
+async function withTransaction(work) {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error('DATABASE_URL is not set. Copy .env.example to .env and fill it in (ask the team privately).');
+  }
+  if (!neonConfig.webSocketConstructor) neonConfig.webSocketConstructor = ws;
+
+  const client = new Client(url);
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {}); // the original error is the one that matters
+    throw err;
+  } finally {
+    await client.end();
+  }
+}
+
 /** Quick health check: returns the database time. Used by `npm run db:check`. */
 async function checkConnection() {
   const row = await queryOne('SELECT now() AS server_time');
@@ -68,4 +106,4 @@ function _reset() {
   sql = null;
 }
 
-module.exports = { query, queryOne, transaction, checkConnection, _reset };
+module.exports = { query, queryOne, transaction, withTransaction, checkConnection, _reset };
