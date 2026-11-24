@@ -2,6 +2,7 @@
 const v = require('../../shared/validate');
 const ordersService = require('../services/orders.service');
 const { STATUSES } = require('../../shared/statusRules');
+const { notFound } = require('../../shared/errors');
 
 const DEVICE_TYPES = ['phone', 'laptop', 'tablet', 'console']; // same list as the DB CHECK
 const PRIORITIES = ['Low', 'Medium', 'High'];
@@ -57,4 +58,12 @@ async function list(req, res) {
   res.status(200).json(result);
 }
 
-module.exports = { create, list };
+// GET /api/orders/:id   (admin, technician)
+async function getOne(req, res) {
+  const id = v.id(req.params, 'id', { label: 'Order id' }); // positive whole number, else 400
+  const order = await ordersService.getOrderDetail(id);
+  if (!order) throw notFound('Order not found.');
+  res.status(200).json(order);
+}
+
+module.exports = { create, list, getOne };

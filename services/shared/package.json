@@ -12,8 +12,10 @@
     "db:check": "node scripts/db-check.js"
   },
   "dependencies": {
+    "@aws-sdk/client-sns": "^3.1177.0",
     "@neondatabase/serverless": "^1.2.1",
     "bcryptjs": "^3.0.3",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "ws": "^8.23.0"
   }
 }

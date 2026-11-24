@@ -2,6 +2,7 @@
 const db = require('../../shared/db');
 const { generateTrackingCode } = require('./trackingCode');
 const { CLOSED_STATUSES } = require('../../shared/statusRules');
+const { manualNextStatuses } = require('./transitions');
 
 // Due date = created + this many days (project spec).
 const PRIORITY_DAYS = { High: 2, Medium: 4, Low: 7 };
@@ -134,6 +135,18 @@ const MAX_ROWS = 500; // safety cap so the list can never grow without limit
 // $1 is ALWAYS the list of closed statuses (from statusRules.js — never duplicated here).
 const OVERDUE_SQL = '(o.due_at < NOW() AND NOT (o.status = ANY($1)))';
 
+// One order row with its customer and technician name — shared by the list and the detail,
+// so both always return exactly the same shape.
+const ORDER_SELECT = `
+    SELECT o.*,
+           c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
+           u.name AS technician_name,
+           ${OVERDUE_SQL} AS is_overdue
+      FROM repair_orders o
+      JOIN customers c ON c.id = o.customer_id
+      LEFT JOIN technicians t ON t.id = o.technician_id
+      LEFT JOIN users u ON u.id = t.user_id`;
+
 /** Make % and _ in a search term literal (in LIKE they mean "anything"). */
 function escapeLike(text) {
   return text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
@@ -182,14 +195,7 @@ async function listOrders(filters) {
   const { where, params } = buildListFilters(filters);
 
   const listSql = `
-    SELECT o.*,
-           c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
-           u.name AS technician_name,
-           ${OVERDUE_SQL} AS is_overdue
-      FROM repair_orders o
-      JOIN customers c ON c.id = o.customer_id
-      LEFT JOIN technicians t ON t.id = o.technician_id
-      LEFT JOIN users u ON u.id = t.user_id
+    ${ORDER_SELECT}
       ${where}
      ORDER BY (o.status = ANY($1)) ASC,
               ${OVERDUE_SQL} DESC,
@@ -212,6 +218,69 @@ async function listOrders(filters) {
   return { orders: rows.map(toOrder), summary };
 }
 
+// ---------------------------------------------------------------------------
+// ONE ORDER WITH HISTORY + QUOTE (GET /api/orders/:id)
+// ---------------------------------------------------------------------------
+const round2 = (n) => Math.round(n * 100) / 100;
+
+/** status_history row → timeline step. changed_by NULL = the customer (portal decision). */
+function toHistoryStep(row) {
+  return {
+    fromStatus: row.from_status,
+    toStatus: row.to_status,
+    changedAt: row.changed_at,
+    changedBy: row.changed_by ? { id: row.changed_by, name: row.changed_by_name } : null,
+  };
+}
+
+/** quotes row → quote breakdown (money from Neon is a string → Number). */
+function toQuote(row, initialEstimate) {
+  const total = Number(row.total);
+  const exceedsEstimate = row.exceeds_estimate;
+  return {
+    diagnosis: row.diagnosis,
+    partsCost: Number(row.parts_cost),
+    labourHours: Number(row.labour_hours),
+    labourRate: Number(row.labour_rate),
+    labourCost: round2(Number(row.labour_hours) * Number(row.labour_rate)),
+    tax: Number(row.tax),
+    total,
+    exceedsEstimate,
+    // "Exceeds the initial estimate of 1,100.00 EGP by 296.50 EGP" (style guide)
+    exceedsBy: exceedsEstimate ? round2(total - initialEstimate) : 0,
+    decision: row.decision,
+    decidedAt: row.decided_at,
+  };
+}
+
+/** One order + its timeline (newest first) + its quote, or null if it doesn't exist. */
+async function getOrderDetail(id) {
+  // Three independent queries at the same time → one round trip of waiting.
+  const [orderRow, historyRows, quoteRow] = await Promise.all([
+    db.queryOne(`${ORDER_SELECT} WHERE o.id = $2`, [CLOSED_STATUSES, id]),
+    db.query(
+      `SELECT h.from_status, h.to_status, h.changed_at, h.changed_by, u.name AS changed_by_name
+         FROM status_history h
+         LEFT JOIN users u ON u.id = h.changed_by
+        WHERE h.order_id = $1
+        ORDER BY h.changed_at DESC, h.id DESC`,
+      [id],
+    ),
+    db.queryOne('SELECT * FROM quotes WHERE order_id = $1', [id]),
+  ]);
+
+  if (!orderRow) return null;
+
+  const order = toOrder(orderRow);
+  return {
+    ...order,
+    statusHistory: historyRows.map(toHistoryStep),
+    quote: quoteRow ? toQuote(quoteRow, order.initialEstimate) : null,
+    nextStatuses: manualNextStatuses(order.status), // the buttons the detail page may show
+  };
+}
+
 module.exports = {
-  createOrder, listOrders, buildListFilters, escapeLike, toOrder, PRIORITY_DAYS, WARRANTY_DAYS,
+  createOrder, listOrders, getOrderDetail, buildListFilters, escapeLike, toOrder, toQuote,
+  PRIORITY_DAYS, WARRANTY_DAYS,
 };
