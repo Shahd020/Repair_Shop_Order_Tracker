@@ -1,0 +1,18 @@
+{
+  "name": "orders-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Service 1 — Repair Order Lifecycle & Quotation (Team 02)",
+  "license": "UNLICENSED",
+  "main": "app.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file=../../.env server.js",
+    "start": "node --env-file=../../.env server.js"
+  },
+  "dependencies": {
+    "express": "^4.22.3"
+  }
+}
