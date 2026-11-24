@@ -452,3 +452,38 @@ the bottom); technician token allowed; `overdue=true` → 2; `status=ready_for_p
 `{ total 15, open 11, overdue 2 }` unchanged by every filter. Errors: no token 401; bad/
 wrong-case/repeated status, misspelled param, `overdue=yes`, 101-character search → 400 with
 `field`. All 63 repo tests pass.
+
+---
+
+## 2026-11-25 — Phase 1, endpoint 4: `GET /api/orders/:id`
+
+**What:** everything the Order detail screen needs in ONE response: the order, `statusHistory`
+(timeline, newest first, with who made each change), `quote` (breakdown incl. `labourCost` and
+`exceedsBy`) and `nextStatuses` (which status buttons to show).
+
+**How:** three independent queries (order, history, quote) run in parallel with `Promise.all`,
+so the page waits for one round trip to Neon, not three. No order → 404 "Order not found.";
+`:id` must be a positive whole number → otherwise 400 with `field: id`.
+The `SELECT … JOIN` for an order now lives in one constant (`ORDER_SELECT`) shared by the list
+and the detail, so both always return exactly the same shape.
+
+**Decisions**
+- **`nextStatuses` comes from the backend** (new `services/transitions.js`) so the frontend
+  never repeats the workflow rules. It is `statusRules.nextStatuses()` MINUS two kinds of move
+  that don't happen by button:
+  - `diagnosing → awaiting_approval` only by **creating a quote** (you can't wait for approval of
+    a quote that doesn't exist);
+  - `awaiting_approval → in_repair / returned_unrepaired` is the **customer's decision** in the
+    portal (Service 2).
+  PATCH (endpoint 5) will enforce exactly the same rule. A test checks that no button is ever
+  offered for a move `statusRules` forbids.
+- `changedBy: null` in the history = the customer (portal decisions have no user account).
+- Money from Neon arrives as strings → converted with `Number()`; `exceedsBy` rounded to 2 decimals.
+
+**Tested:** 5 unit tests (buttons for every status, never outside `statusRules`, the two
+explanations, the style-guide quote 850 + 2.5 h × 150 + 171.50 VAT = 1,396.50 exceeding 1,100 by
+296.50). Live (read-only): RS-3MX8TQ awaiting → no buttons, quote 1,710 exceeds 1,500 by 210;
+RS-7K4Q9P collected → full 6-step timeline with names; RS-W5G8DT diagnosing → buttons
+returned_unrepaired + cancelled, quote null; RS-T6B2KD cancelled → no buttons; technician token
+→ 200. Errors: 9999 → 404; abc / 0 / -5 / 2.5 → 400 `field: id`; no token → 401.
+All 68 repo tests pass.

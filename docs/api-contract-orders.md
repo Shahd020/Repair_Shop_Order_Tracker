@@ -131,3 +131,42 @@ Local base URL: `http://localhost:3001`. JSON uses camelCase. Every POST/PATCH n
   "11 open · 2 overdue" and the sidebar count.
 - **Errors:** 400 `VALIDATION_ERROR` (bad value or unknown param, with `field`) ·
   401 `UNAUTHORIZED` · 403 `FORBIDDEN` · 500 `INTERNAL_ERROR`
+
+---
+
+### GET /api/orders/:id
+- **Who:** admin, technician.
+- **Request:** path `id` = order id (positive whole number, else 400 `field: id`).
+- **Success 200:** the order (same fields as in the list) **plus**:
+  ```json
+  {
+    "id": 3, "trackingCode": "RS-3MX8TQ", "status": "awaiting_approval", "…": "…",
+    "statusHistory": [
+      { "fromStatus": "diagnosing", "toStatus": "awaiting_approval", "changedAt": "…",
+        "changedBy": { "id": 3, "name": "Omar Ali" } },
+      { "fromStatus": "received", "toStatus": "diagnosing", "changedAt": "…",
+        "changedBy": { "id": 3, "name": "Omar Ali" } },
+      { "fromStatus": null, "toStatus": "received", "changedAt": "…",
+        "changedBy": { "id": 1, "name": "System Administrator" } }
+    ],
+    "quote": {
+      "diagnosis": "…", "partsCost": 1200, "labourHours": 2, "labourRate": 150, "labourCost": 300,
+      "tax": 210, "total": 1710, "exceedsEstimate": true, "exceedsBy": 210,
+      "decision": "pending", "decidedAt": null
+    },
+    "nextStatuses": []
+  }
+  ```
+  - `statusHistory` is **newest first**. `changedBy: null` = the customer (portal decision).
+  - `quote` is `null` until a quote exists. `exceedsBy` = total − initial estimate (0 if within).
+  - `nextStatuses` = the status buttons staff may use (PATCH `/api/orders/:id/status`):
+    | Current status | `nextStatuses` |
+    |---|---|
+    | received | diagnosing, cancelled |
+    | diagnosing | returned_unrepaired, cancelled — *awaiting_approval only by creating a quote* |
+    | awaiting_approval | none — *the customer approves/rejects in the portal* |
+    | in_repair | ready_for_pickup |
+    | ready_for_pickup | collected |
+    | collected, returned_unrepaired, cancelled | none |
+- **Errors:** 400 `VALIDATION_ERROR` (`field: id`) · 401 `UNAUTHORIZED` · 403 `FORBIDDEN` ·
+  404 `NOT_FOUND` "Order not found." · 500 `INTERNAL_ERROR`
