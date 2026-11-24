@@ -11,3 +11,6 @@ floci-data/
 .DS_Store
 Thumbs.db
 .vscode/settings.json
+# Postman workspace files (may hold tokens); export collections to docs/ instead
+.postman/
+postman/
