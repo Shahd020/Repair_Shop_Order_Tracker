@@ -1,105 +1,92 @@
-
 #!/usr/bin/env bash
+# Creates/updates the secret repair-shop/config in Secrets Manager from the repo's .env.
+# Lambdas read it once at start-up (Lab 8 pattern). Values are NEVER printed.
+# Keys: DATABASE_URL, JWT_SECRET, TURNSTILE_SECRET_KEY, SES_FROM_EMAIL, SNS_TOPIC_ARN,
+#       NOTIFICATION_QUEUE_URL, ALLOWED_ORIGINS, PHOTOS_BUCKET, STATS_TABLE,
+#       RATE_LIMIT_TABLE, AWS_REGION
 
 set -euo pipefail
 
-source "$(dirname "$0")/_lib.sh"
+source "$(dirname "$0")/_lib.sh" || exit 1
 
-ENV_FILE="$(dirname "$0")/../.env"
 SECRET_NAME="repair-shop/config"
-SECRET_FILE="$(mktemp)"
 
-trap 'rm -f "$SECRET_FILE"' EXIT
-
-echo "Preparing Secrets Manager configuration..."
-
-# Check that .env exists
-if [[ ! -f "$ENV_FILE" ]]; then
-    echo "ERROR: .env file not found."
+if [[ ! -f "$FLOCI_ENV_FILE" ]]; then
+    echo "ERROR: .env not found. Copy .env.example to .env and fill it in." >&2
     exit 1
 fi
 
-# Get the SNS topic ARN
+# Required values: say exactly which one is missing.
+MISSING=()
+for KEY in DATABASE_URL JWT_SECRET TURNSTILE_SECRET_KEY SES_FROM_EMAIL; do
+    [[ -n "$(env_value "$KEY")" ]] || MISSING+=("$KEY")
+done
+if (( ${#MISSING[@]} > 0 )); then
+    echo "ERROR: fill these in .env, then run this script again: ${MISSING[*]}" >&2
+    echo "  (local test values: TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA," >&2
+    echo "   SES_FROM_EMAIL=notifications@repairshop.local)" >&2
+    exit 1
+fi
+
+# Resources created by 03-sns-sqs.sh must exist first.
 TOPIC_ARN=$(awsl sns list-topics \
-    --query "Topics[?contains(TopicArn, ':order-events')].TopicArn | [0]" \
-    --output text)
-
+    --query "Topics[?ends_with(TopicArn, ':order-events')].TopicArn | [0]" --output text)
 if [[ "$TOPIC_ARN" == "None" || -z "$TOPIC_ARN" ]]; then
-    echo "ERROR: SNS topic order-events was not found."
+    echo "ERROR: SNS topic order-events not found — run infra/03-sns-sqs.sh first." >&2
     exit 1
 fi
-
-# Read .env and create a temporary JSON secret file
-ENV_FILE="$ENV_FILE" SECRET_FILE="$SECRET_FILE" TOPIC_ARN="$TOPIC_ARN" node <<'NODE'
-const fs = require('fs');
-
-const envText = fs.readFileSync(process.env.ENV_FILE, 'utf8');
-const values = {};
-
-for (const line of envText.split(/\r?\n/)) {
-    const trimmed = line.trim();
-
-    if (!trimmed || trimmed.startsWith('#')) continue;
-
-    const separator = trimmed.indexOf('=');
-    if (separator === -1) continue;
-
-    const key = trimmed.slice(0, separator).trim();
-    let value = trimmed.slice(separator + 1).trim();
-
-    if (
-        (value.startsWith('"') && value.endsWith('"')) ||
-        (value.startsWith("'") && value.endsWith("'"))
-    ) {
-        value = value.slice(1, -1);
-    }
-
-    values[key] = value;
-}
-
-const required = ['DATABASE_URL', 'JWT_SECRET', 'TURNSTILE_SECRET_KEY'];
-
-for (const key of required) {
-    if (!values[key]) {
-        console.error(`ERROR: ${key} is missing from .env.`);
-        process.exit(1);
-    }
-}
-
-const secret = {
-    DATABASE_URL: values.DATABASE_URL,
-    JWT_SECRET: values.JWT_SECRET,
-    TURNSTILE_SECRET_KEY: values.TURNSTILE_SECRET_KEY,
-    SES_FROM_EMAIL: values.SES_FROM_EMAIL || '',
-    SNS_TOPIC_ARN: process.env.TOPIC_ARN,
-    PHOTOS_BUCKET: values.PHOTOS_BUCKET || 'device-photos',
-    STATS_TABLE: values.STATS_TABLE || 'technician-stats',
-    RATE_LIMIT_TABLE: values.RATE_LIMIT_TABLE || 'rate-limits',
-    AWS_REGION: values.AWS_REGION || 'us-east-1'
-};
-
-fs.writeFileSync(process.env.SECRET_FILE, JSON.stringify(secret));
-NODE
-
-echo "Secret configuration prepared."
-
-# Create or update the secret
-if awsl secretsmanager describe-secret \
-    --secret-id "$SECRET_NAME" >/dev/null 2>&1; then
-
-    awsl secretsmanager update-secret \
-        --secret-id "$SECRET_NAME" \
-        --secret-string "$(cat "$SECRET_FILE")" >/dev/null
-
-    echo "Existing secret updated."
-
-else
-
-    awsl secretsmanager create-secret \
-        --name "$SECRET_NAME" \
-        --secret-string "$(cat "$SECRET_FILE")" >/dev/null
-
-    echo "New secret created."
+QUEUE_URL="$(env_value NOTIFICATION_QUEUE_URL)"
+if [[ -z "$QUEUE_URL" ]]; then
+    QUEUE_URL=$(awsl sqs get-queue-url --queue-name notification-queue --query QueueUrl --output text)
 fi
 
-echo "Secrets Manager setup completed."
+# Write the JSON to a private temp file (values go through environment variables to node,
+# never onto the screen or the command line), then hand the FILE to the AWS CLI.
+SECRET_FILE="$(mktemp)"
+trap 'rm -f "$SECRET_FILE"' EXIT   # backup: removed even if a later step fails
+chmod 600 "$SECRET_FILE"
+
+S_DATABASE_URL="$(env_value DATABASE_URL)" \
+S_JWT_SECRET="$(env_value JWT_SECRET)" \
+S_TURNSTILE_SECRET_KEY="$(env_value TURNSTILE_SECRET_KEY)" \
+S_SES_FROM_EMAIL="$(env_value SES_FROM_EMAIL)" \
+S_SNS_TOPIC_ARN="$TOPIC_ARN" \
+S_NOTIFICATION_QUEUE_URL="$QUEUE_URL" \
+S_ALLOWED_ORIGINS="$(env_value ALLOWED_ORIGINS)" \
+S_PHOTOS_BUCKET="$(env_value PHOTOS_BUCKET)" \
+S_STATS_TABLE="$(env_value STATS_TABLE)" \
+S_RATE_LIMIT_TABLE="$(env_value RATE_LIMIT_TABLE)" \
+S_AWS_REGION="$(env_value AWS_REGION)" \
+node -e '
+const e = process.env;
+const secret = {
+    DATABASE_URL: e.S_DATABASE_URL,
+    JWT_SECRET: e.S_JWT_SECRET,
+    TURNSTILE_SECRET_KEY: e.S_TURNSTILE_SECRET_KEY,
+    SES_FROM_EMAIL: e.S_SES_FROM_EMAIL,
+    SNS_TOPIC_ARN: e.S_SNS_TOPIC_ARN,
+    NOTIFICATION_QUEUE_URL: e.S_NOTIFICATION_QUEUE_URL,
+    ALLOWED_ORIGINS: e.S_ALLOWED_ORIGINS || "http://localhost:5500",
+    PHOTOS_BUCKET: e.S_PHOTOS_BUCKET || "device-photos",
+    STATS_TABLE: e.S_STATS_TABLE || "technician-stats",
+    RATE_LIMIT_TABLE: e.S_RATE_LIMIT_TABLE || "rate-limits",
+    AWS_REGION: e.S_AWS_REGION || "us-east-1",
+};
+require("fs").writeFileSync(process.argv[1], JSON.stringify(secret));
+' "$SECRET_FILE"
+
+# Native aws.exe on Windows needs a Windows path (C:\...), not Git Bash's /tmp/...
+SECRET_PATH="$SECRET_FILE"
+command -v cygpath >/dev/null 2>&1 && SECRET_PATH="$(cygpath -w "$SECRET_FILE")"
+
+if awsl secretsmanager describe-secret --secret-id "$SECRET_NAME" >/dev/null 2>&1; then
+    awsl secretsmanager put-secret-value --secret-id "$SECRET_NAME" \
+        --secret-string "file://$SECRET_PATH" >/dev/null
+    echo "Secret $SECRET_NAME: updated (11 keys)"
+else
+    awsl secretsmanager create-secret --name "$SECRET_NAME" \
+        --secret-string "file://$SECRET_PATH" >/dev/null
+    echo "Secret $SECRET_NAME: created (11 keys)"
+fi
+
+rm -f "$SECRET_FILE"

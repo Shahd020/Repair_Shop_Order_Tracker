@@ -1,8 +1,9 @@
-
 services:
   floci:
-    image: floci/floci:latest
-    container_name: floci
+    # Pinned version (not :latest) so an image update can't change behaviour silently.
+    image: floci/floci:2.5.0
+    # Unique name: "floci" clashes with containers left over from the labs.
+    container_name: repair-shop-floci
     ports:
       - "127.0.0.1:4566:4566"
     environment:
@@ -11,4 +12,6 @@ services:
       FLOCI_STORAGE_PERSISTENT_PATH: /app/data
     volumes:
       - ./floci-data:/app/data
+      # Floci runs each Lambda in its own Docker container, so it needs the Docker socket.
+      - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
