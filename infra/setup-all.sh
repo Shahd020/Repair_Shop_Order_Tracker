@@ -1,26 +1,24 @@
-
 #!/usr/bin/env bash
+# Creates every local AWS resource on Floci, in dependency order. Safe to run again.
+#   docker compose up -d  →  bash infra/setup-all.sh  →  bash infra/check.sh
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-echo "Starting complete infrastructure setup..."
+if ! curl -s -o /dev/null -m 3 http://localhost:4566/_floci/health; then
+    echo "ERROR: Floci is not reachable on http://localhost:4566 — run: docker compose up -d" >&2
+    exit 1
+fi
 
-for script in \
-    01-s3.sh \
-    02-dynamodb.sh \
-    03-sns-sqs.sh \
-    04-secrets.sh \
-    05-ses.sh
-do
+echo "Starting infrastructure setup..."
+
+# 04 needs the topic and queue from 03.
+for script in 01-s3.sh 02-dynamodb.sh 03-sns-sqs.sh 04-secrets.sh 05-ses.sh; do
     echo ""
-    echo "=================================="
-    echo "Running $script"
-    echo "=================================="
-
+    echo "== $script =="
     bash "$SCRIPT_DIR/$script"
 done
 
 echo ""
-echo "All infrastructure resources are configured successfully!"
+echo "All infrastructure resources are configured. Run: bash infra/check.sh"
