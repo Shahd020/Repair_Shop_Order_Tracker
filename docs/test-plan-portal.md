@@ -69,7 +69,7 @@ locally. Fill in **Result** and **Evidence** (screenshot file name) while testin
 | # | Check | How | Expected | Result |
 |---|---|---|---|---|
 | A-01 | Infra ready | `bash infra/check.sh` | 13/13 PASS | |
-| A-02 | Event reaches the queue | approve a quote (P-11), then `awsl sqs receive-message` on `notification-queue` | message with `newStatus: in_repair` | |
+| A-02 | Event reaches the queue | approve a quote (P-11), then `awsl sqs receive-message` on `notification-queue` | message with `toStatus: in_repair` | |
 | A-03 | Email sent | status → `ready_for_pickup` | `notifications` row `sent`; email visible in Floci SES | |
 | A-04 | DLQ after 3 failures | make sending fail (unverified sender) | row `failed`, `attempts 3`; message in `notification-dlq` | |
 | A-05 | Rate-limit TTL | after P-08: `awsl dynamodb scan --table-name rate-limits` | item with `expires_at` ≈ now + 60 s | |
