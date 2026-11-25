@@ -1,0 +1,24 @@
+{
+  "name": "portal-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Service 2 — Customer Portal & Notifications (Team 02)",
+  "license": "UNLICENSED",
+  "main": "app.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file=../../.env server.js",
+    "start": "node --env-file=../../.env server.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1177.0",
+    "@aws-sdk/client-s3": "^3.1177.0",
+    "@aws-sdk/client-sqs": "^3.1177.0",
+    "@aws-sdk/lib-dynamodb": "^3.1177.0",
+    "@aws-sdk/s3-request-presigner": "^3.1177.0",
+    "express": "^4.22.3",
+    "pg": "^8.23.1"
+  }
+}

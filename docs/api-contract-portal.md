@@ -148,11 +148,20 @@ Items marked **(proposed)** are details the project spec leaves open — confirm
 ### Events on SNS `order-events` (consumed from SQS `notification-queue`)
 Raw message delivery is OFF: `const event = JSON.parse(JSON.parse(record.body).Message);`
 ```json
-{ "type": "ORDER_STATUS_CHANGED", "orderId": 3, "newStatus": "awaiting_approval" }
+{
+  "type": "ORDER_STATUS_CHANGED",
+  "eventId": "322fe936-b7d1-4d78-98a9-c1dc47dfb559",
+  "orderId": 3,
+  "trackingCode": "RS-3MX8TQ",
+  "fromStatus": "awaiting_approval",
+  "toStatus": "in_repair",
+  "changedAt": "2026-11-24T21:12:19.703Z",
+  "changedBy": null
+}
 ```
 
 ### Lambda `send-notification` (SQS trigger)
-| `newStatus` | `notifications.type` | Email subject |
+| `toStatus` | `notifications.type` | Email subject |
 |---|---|---|
 | `awaiting_approval` | `quote_ready` | Your quote is ready |
 | `ready_for_pickup` | `ready_for_pickup` | Ready for pickup |
