@@ -1,0 +1,79 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Technicians · Repair Shop</title>
+
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages-technicians.css">
+</head>
+
+<body>
+  <div class="app">
+    <main class="main" id="main">
+
+      <div class="topbar">
+        <div>
+          <h1>Technicians</h1>
+          <p id="page-subtitle">
+            Manage technicians, availability and workloads.
+          </p>
+        </div>
+
+        <button
+          class="btn primary"
+          type="button"
+          id="add-technician-btn">
+          + Add Technician
+        </button>
+      </div>
+
+      <div id="page-message"></div>
+
+      <section class="panel">
+        <h2>Technician Overview</h2>
+        <p class="muted">
+          View technician availability and current workloads.
+        </p>
+
+        <div id="technician-summary"></div>
+      </section>
+
+      <section class="panel">
+        <h2>All Technicians</h2>
+
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Technician</th>
+                <th>Email</th>
+                <th>Specialization</th>
+                <th>Active Jobs</th>
+                <th>Maximum Jobs</th>
+                <th>Availability</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <tbody id="technicians-table-body">
+              <tr>
+                <td colspan="7" class="muted">
+                  Loading technicians...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script type="module" src="/js/admin-technicians.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Technician Performance · Repair Shop</title>
+
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages-performance.css">
+</head>
+
+<body>
+  <div class="app">
+    <main class="main" id="main">
+
+      <div class="topbar">
+        <div>
+          <h1>Technician Performance</h1>
+          <p id="page-subtitle">
+            Monitor technician workload and performance metrics.
+          </p>
+        </div>
+      </div>
+
+      <div id="page-message" aria-live="polite"></div>
+
+      <section class="panel performance-overview">
+        <h2 class="panel-title">Performance Overview</h2>
+
+        <div id="performance-content">
+          <p class="muted">Loading technician performance...</p>
+        </div>
+      </section>
+
+      <section class="panel performance-table-panel">
+        <h2 class="panel-title">Technician Performance Details</h2>
+
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Technician</th>
+                <th>Specialization</th>
+                <th class="r">Active Jobs</th>
+                <th class="r">Completed Orders</th>
+                <th class="r">Avg. Turnaround</th>
+                <th class="r">On-Time Rate</th>
+                <th class="r">Average Rating</th>
+              </tr>
+            </thead>
+
+            <tbody id="performance-table-body">
+              <tr>
+                <td colspan="7" class="muted">
+                  Loading technician data...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script type="module" src="/js/admin-performance.js"></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+/* Performance page layout */
+
+.performance-overview {
+  margin-bottom: var(--s4);
+}
+
+.performance-table-panel {
+  margin-bottom: var(--s4);
+}
+
+.performance-overview .stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.performance-table-panel .table-wrap {
+  margin-top: var(--s3);
+}
+
+.performance-table-panel .tbl {
+  min-width: 850px;
+}
+
+.performance-table-panel .tbl th.r,
+.performance-table-panel .tbl td.r {
+  text-align: right;
+}
+
+/* Responsive layout */
+
+@media (max-width: 1100px) {
+  .performance-overview .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .main {
+    padding: var(--s4);
+  }
+
+  .performance-overview .stats {
+    grid-template-columns: 1fr;
+  }
+
+  .performance-overview .stat b {
+    font-size: 24px;
+  }
+}
