@@ -66,4 +66,28 @@ async function getOne(req, res) {
   res.status(200).json(order);
 }
 
-module.exports = { create, list, getOne };
+// PATCH /api/orders/:id/status   body: { "status": "diagnosing" }   (admin, assigned technician)
+async function updateStatus(req, res) {
+  const id = v.id(req.params, 'id', { label: 'Order id' });
+  v.allowOnly(req.body, ['status']);
+  const status = v.oneOf(req.body, 'status', STATUSES, { label: 'Status' });
+
+  const order = await ordersService.changeStatus(id, status, req.user);
+  res.status(200).json(order);
+}
+
+// POST /api/orders/:id/quote   body: { "diagnosis", "partsCost", "labourHours" }   (assigned technician, admin)
+async function createQuote(req, res) {
+  const id = v.id(req.params, 'id', { label: 'Order id' });
+  v.allowOnly(req.body, ['diagnosis', 'partsCost', 'labourHours']);
+  const input = {
+    diagnosis: v.string(req.body, 'diagnosis', { label: 'Diagnosis', min: 5, max: 1000 }),
+    partsCost: v.money(req.body, 'partsCost', { label: 'Parts cost' }),               // ≥ 0, 2 decimals
+    labourHours: v.number(req.body, 'labourHours', { label: 'Labour hours', min: 0, max: 100, decimals: 2 }),
+  };
+
+  const order = await ordersService.createQuote(id, input, req.user);
+  res.status(201).json(order);
+}
+
+module.exports = { create, list, getOne, updateStatus, createQuote };

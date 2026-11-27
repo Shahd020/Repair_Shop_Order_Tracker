@@ -18,4 +18,12 @@ router.get('/:id', requireAuth, requireRole('admin', 'technician'), asyncHandler
 // POST /api/orders — register a new repair order (admin only)
 router.post('/', requireAuth, requireRole('admin'), requireJson, asyncHandler(controller.create));
 
+// PATCH /api/orders/:id/status — status button (admin; technician only for their own orders)
+router.patch('/:id/status', requireAuth, requireRole('admin', 'technician'), requireJson,
+  asyncHandler(controller.updateStatus));
+
+// POST /api/orders/:id/quote — create the quote, moves diagnosing → awaiting_approval
+router.post('/:id/quote', requireAuth, requireRole('admin', 'technician'), requireJson,
+  asyncHandler(controller.createQuote));
+
 module.exports = router;
