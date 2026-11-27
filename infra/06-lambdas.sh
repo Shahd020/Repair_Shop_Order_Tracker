@@ -9,6 +9,10 @@
 # Only non-secret env vars: SECRETS_ID, AWS_ENDPOINT_URL, NODE_ENV. Everything else comes from
 # the secret repair-shop/config (run 04-secrets.sh first). AWS_REGION is set by Lambda itself
 # (it is a reserved name in real AWS, so we don't set it).
+# Workers that are deployed also get wired: SQS notification-queue → send-notification
+# (batch 10, ReportBatchItemFailures); EventBridge Scheduler (Africa/Cairo) stats-calculator 01:00
+# and pickup-reminders 09:00.
+# Options:  (none) everything  |  --only <function> one Lambda  |  --wiring-only  trigger + schedules
 # Needs Git Bash on Windows (uses Windows' built-in tar.exe to make .zip files).
 
 set -euo pipefail
@@ -50,6 +54,12 @@ if (name === "repair-shop-portal") s.push(topic,
   { Effect: "Allow", Action: ["s3:GetObject"], Resource: "arn:aws:s3:::device-photos/*" });
 if (name === "repair-shop-technicians") s.push(
   { Effect: "Allow", Action: ["dynamodb:GetItem", "dynamodb:Scan"], Resource: arn("dynamodb", "table/technician-stats") });
+const ses = { Effect: "Allow", Action: ["ses:SendEmail", "ses:SendRawEmail"], Resource: "*" };
+if (name === "repair-shop-send-notification") s.push(ses,
+  { Effect: "Allow", Action: ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], Resource: arn("sqs", "notification-queue") });
+if (name === "repair-shop-pickup-reminders") s.push(ses);
+if (name === "repair-shop-stats-calculator") s.push(
+  { Effect: "Allow", Action: ["dynamodb:PutItem", "dynamodb:UpdateItem"], Resource: arn("dynamodb", "table/technician-stats") });
 process.stdout.write(JSON.stringify({ Version: "2012-10-17", Statement: s }));
 ' "$1" "$ACCOUNT" "$REGION" "$SECRET_NAME"
 }
@@ -93,16 +103,14 @@ deploy() {
     local stage="$WORK/$name" zip="$WORK/$name.zip"
     echo "$name"
 
-    # 1. Stage: the code + its node_modules + shared/ (tests, scripts, .env never included)
-    mkdir -p "$stage"
-    cp -r "$src" "$stage/$folder"
-    cp -r "$ROOT/services/shared" "$stage/shared"
-    rm -rf "$stage/$folder/test" "$stage/shared/test" "$stage/shared/scripts" "$stage"/*/.env
+    # 1+2. Zip straight from the repo (no copying — copying node_modules took minutes on Windows):
+    #      the code + its node_modules + shared/ ; tests, scripts and .env files are left out.
     ( cd "$src" && npm ls --omit=dev >/dev/null 2>&1 ) \
         || echo "  WARNING: $2 node_modules incomplete — run npm install there" >&2
-
-    # 2. Zip it (Windows tar.exe needs a Windows path for the output file)
-    ( cd "$stage" && "$ZIP_TOOL" -a -c -f "$(win "$zip")" "$folder" shared )
+    "$ZIP_TOOL" -a -c -f "$(win "$zip")" \
+        --exclude "$folder/test" --exclude "shared/test" --exclude "shared/scripts" --exclude "*.env" \
+        -C "$(win "$(dirname "$src")")" "$folder" \
+        -C "$(win "$ROOT/services")" shared
     echo "  package: $(( $(stat -c %s "$zip") / 1024 / 1024 )) MB"
 
     # 3. Role, then create or update the function
@@ -126,19 +134,102 @@ deploy() {
     wait_ready "$name"
 }
 
-# ---------- the three Express services ----------
-deploy repair-shop-orders      services/orders-service      lambda
-deploy repair-shop-portal      services/portal-service      lambda
-deploy repair-shop-technicians services/technicians-service lambda
+# ---------- what can be deployed: name → "folder handler-file" ----------
+declare -A TARGETS=(
+    [repair-shop-orders]="services/orders-service lambda"
+    [repair-shop-portal]="services/portal-service lambda"
+    [repair-shop-technicians]="services/technicians-service lambda"
+    [repair-shop-send-notification]="workers/send-notification index"
+    [repair-shop-stats-calculator]="workers/stats-calculator index"
+    [repair-shop-pickup-reminders]="workers/pickup-reminders index"
+)
+ORDER="repair-shop-orders repair-shop-portal repair-shop-technicians repair-shop-send-notification repair-shop-stats-calculator repair-shop-pickup-reminders"
 
-# ---------- workers: deployed only when they have code with a handler ----------
-for W in send-notification stats-calculator pickup-reminders; do
-    F="$ROOT/workers/$W/index.js"
-    if [[ -s "$F" ]] && grep -q "handler" "$F"; then
-        deploy "repair-shop-$W" "workers/$W" index
-    else
-        echo "repair-shop-$W: SKIPPED (not built yet)"
+worker_built() {   # $1 = worker folder name: index.js exists, not empty, exports a handler
+    local f="$ROOT/workers/$1/index.js"
+    [[ -s "$f" ]] && grep -q "handler" "$f"
+}
+
+deploy_one() {   # $1 = function name
+    local folder file
+    read -r folder file <<< "${TARGETS[$1]}"
+    if [[ "$folder" == workers/* ]] && ! worker_built "${folder#workers/}"; then
+        echo "$1: SKIPPED (not built yet)"
+        return 0
     fi
-done
+    deploy "$1" "$folder" "$file"
+}
+
+fn_exists() { awsl lambda get-function --function-name "$1" >/dev/null 2>&1; }
+
+# ---------- wiring: SQS trigger + daily schedules (only for deployed workers) ----------
+wire_sqs() {
+    local fn="repair-shop-send-notification"
+    local queue_arn="arn:aws:sqs:$REGION:$ACCOUNT:notification-queue" uuid
+    if ! fn_exists "$fn"; then echo "SQS trigger → $fn: SKIPPED (not built yet)"; return 0; fi
+    uuid=$(awsl lambda list-event-source-mappings --function-name "$fn" --event-source-arn "$queue_arn" \
+        --query 'EventSourceMappings[0].UUID' --output text)
+    if [[ -z "$uuid" || "$uuid" == "None" ]]; then
+        awsl lambda create-event-source-mapping --function-name "$fn" --event-source-arn "$queue_arn" \
+            --batch-size 10 --function-response-types ReportBatchItemFailures >/dev/null
+        echo "SQS trigger notification-queue → $fn: created (batch 10, partial failures)"
+    else
+        awsl lambda update-event-source-mapping --uuid "$uuid" \
+            --batch-size 10 --function-response-types ReportBatchItemFailures >/dev/null
+        echo "SQS trigger notification-queue → $fn: updated"
+    fi
+}
+
+ensure_scheduler_role() {   # one role EventBridge Scheduler uses to invoke the scheduled workers
+    local role="repair-shop-scheduler-role" trust="$WORK/sched-trust.json" policy="$WORK/sched-policy.json"
+    printf '%s' '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"scheduler.amazonaws.com"},"Action":"sts:AssumeRole"}]}' > "$trust"
+    printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"lambda:InvokeFunction","Resource":["arn:aws:lambda:%s:%s:function:repair-shop-stats-calculator","arn:aws:lambda:%s:%s:function:repair-shop-pickup-reminders"]}]}' \
+        "$REGION" "$ACCOUNT" "$REGION" "$ACCOUNT" > "$policy"
+    awsl iam get-role --role-name "$role" >/dev/null 2>&1 \
+        || awsl iam create-role --role-name "$role" --assume-role-policy-document "file://$(win "$trust")" >/dev/null
+    awsl iam put-role-policy --role-name "$role" --policy-name "invoke-scheduled-workers" \
+        --policy-document "file://$(win "$policy")" >/dev/null
+}
+
+wire_schedule() {   # $1 = function, $2 = cron, $3 = label
+    local fn="$1" name="$1-daily"
+    if ! fn_exists "$fn"; then echo "Schedule $name: SKIPPED (not built yet)"; return 0; fi
+    ensure_scheduler_role
+    local target="Arn=arn:aws:lambda:$REGION:$ACCOUNT:function:$fn,RoleArn=arn:aws:iam::$ACCOUNT:role/repair-shop-scheduler-role"
+    local action=create-schedule word=created
+    awsl scheduler get-schedule --name "$name" >/dev/null 2>&1 && { action=update-schedule; word=updated; }
+    awsl scheduler "$action" --name "$name" --schedule-expression "$2" \
+        --schedule-expression-timezone Africa/Cairo --flexible-time-window Mode=OFF \
+        --target "$target" >/dev/null
+    echo "Schedule $name ($3, Africa/Cairo): $word"
+}
+
+wire_all() {
+    wire_sqs
+    wire_schedule repair-shop-stats-calculator  "cron(0 1 * * ? *)" "daily 01:00"
+    wire_schedule repair-shop-pickup-reminders  "cron(0 9 * * ? *)" "daily 09:00"
+}
+
+# ---------- options ----------
+#   (none)                 deploy every Lambda (workers only if built), then wiring
+#   --only <function>      redeploy ONE Lambda (code + config) — fast, e.g. --only repair-shop-orders
+#   --wiring-only          only the SQS trigger + schedules (no packaging)
+case "${1:-}" in
+    --only)
+        [[ -n "${2:-}" && -n "${TARGETS[${2:-}]:-}" ]] \
+            || { echo "Usage: $0 --only <one of: $ORDER>" >&2; exit 1; }
+        deploy_one "$2"
+        ;;
+    --wiring-only)
+        wire_all
+        ;;
+    "")
+        for FN in $ORDER; do deploy_one "$FN"; done
+        wire_all
+        ;;
+    *)
+        echo "Usage: $0 [--only <function> | --wiring-only]" >&2; exit 1
+        ;;
+esac
 
 echo "Done. List: source infra/_lib.sh && awsl lambda list-functions --query 'Functions[].FunctionName'"
