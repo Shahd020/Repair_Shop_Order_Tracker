@@ -59,7 +59,7 @@ async function retryNotification(id) {
 
   // Only failed notifications can be retried.
   if (notification.status !== 'failed') {
-    throw conflict('Only failed notifications can be retried.');
+    throw conflict('Only failed notifications can be retried.', 'NOT_FAILED');
   }
 
   // Send the notification ID to SQS.

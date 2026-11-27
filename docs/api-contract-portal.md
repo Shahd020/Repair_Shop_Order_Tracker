@@ -5,17 +5,24 @@ Base path(s): `/api/tracking`, `/api/notifications`
 All errors: `{ "error": { "code": "...", "message": "...", "field": "..." } }` (`field` only on 400s about one input).
 Auth: `Authorization: Bearer <JWT>` unless the endpoint says "public".
 JSON uses camelCase. Money is returned as a number with 2 decimals (EGP). Times are ISO 8601 (UTC).
-Items marked **(proposed)** are details the project spec leaves open — confirm them while building.
+Updated 2026-11-27 to match the code (409 codes, camelCase, real response shapes).
 
 ## Shared rules for the public tracking endpoints
-- **Customer check:** tracking code + the **last 4 digits** of the customer's phone. A wrong code
-  and wrong digits return the **same** 404 message, so nobody can find out which codes exist.
-- **Rate limit:** 5 requests per minute per IP **per route**, counted in DynamoDB `rate-limits`
-  (atomic `ADD` on key `"<ip>#<route>"`, `expires_at` TTL = 60 s). 6th request → 429.
-- **Status changes** use the shared `services/shared/statusRules.js` (`assertTransition`), write a
-  `status_history` row with `changed_by = NULL` (the customer has no user account) and publish
-  `ORDER_STATUS_CHANGED` to SNS `order-events`.
-- Tracking code format: `RS-` + 6 characters (2-9, A-Z without I/O), e.g. `RS-7K4Q9P`.
+- **Customer check:** tracking code + the **last 4 digits** of the customer's phone. A wrong code,
+  a badly formatted code and wrong digits all return the **same** 404, so nobody can find out
+  which codes exist.
+- **Rate limit (lookup only):** 5 requests per minute per IP on `GET /api/tracking/:code`, counted
+  in DynamoDB `rate-limits` (atomic `ADD` on key `"<ip>#<route>#<minute>"`, `expires_at` TTL
+  = now + 120 s). 6th request in the same minute → 429. The quote and rating endpoints are
+  **not** rate-limited yet.
+- **Status changes** (quote decision) use the shared `services/shared/statusChange.js`
+  (`applyStatusChange`, which checks `statusRules.js`), write a `status_history` row with
+  `changed_by = NULL` (the customer has no user account) and publish `ORDER_STATUS_CHANGED` to
+  SNS `order-events` **after** the commit.
+- Tracking code format: `RS-` + 6 characters (2-9, A-Z without I/O), e.g. `RS-7K4Q9P`
+  (`services/shared/trackingCode.js`, shared with orders-service).
+- State conflicts (the order is in the wrong state for this action) are **409** with a specific
+  code; bad input is **400** `VALIDATION_ERROR`.
 
 ---
 
@@ -25,121 +32,147 @@ Items marked **(proposed)** are details the project spec leaves open — confirm
   - Path `code` — tracking code, e.g. `RS-3MX8TQ`
   - Query `phone` — last 4 digits of the customer's phone, e.g. `0003`
   - Header `X-Turnstile-Token: <token from the Turnstile widget>`
-- **Validation:** `code` matches `^RS-[2-9A-HJ-NP-Z]{6}$` (400, field `code`);
-  `phone` is exactly 4 digits (400, field `phone`); Turnstile token present and accepted by
-  Cloudflare's `siteverify` (see errors).
+    (local testing: Cloudflare's test secret in `.env.example` accepts the dummy token
+    `XXXX.DUMMY.TOKEN.XXXX`)
+- **Order of checks:** rate limit (429) → Turnstile (403) → `phone` (400) → order lookup (404).
 - **Success 200:**
   ```json
   {
     "trackingCode": "RS-3MX8TQ",
-    "device": { "type": "laptop", "model": "Dell Inspiron" },
     "status": "awaiting_approval",
-    "headline": "Your Dell Inspiron is waiting for your approval",
-    "steps": [
-      { "status": "received", "state": "done" },
-      { "status": "diagnosing", "state": "done" },
-      { "status": "awaiting_approval", "state": "current" },
-      { "status": "in_repair", "state": "upcoming" },
-      { "status": "ready_for_pickup", "state": "upcoming" },
-      { "status": "collected", "state": "upcoming" }
+    "priority": "High",
+    "deviceType": "laptop",
+    "deviceModel": "Dell Inspiron",
+    "createdAt": "2026-11-24T14:00:00.000Z",
+    "dueAt": "2026-11-26T14:00:00.000Z",
+    "timeline": [
+      { "fromStatus": null, "toStatus": "received", "changedAt": "…" },
+      { "fromStatus": "received", "toStatus": "diagnosing", "changedAt": "…" },
+      { "fromStatus": "diagnosing", "toStatus": "awaiting_approval", "changedAt": "…" }
     ],
-    "dueAt": "2026-11-25T10:00:00.000Z",
     "quote": {
       "diagnosis": "…",
-      "partsCost": 1200.00, "labourHours": 2.00, "labourRate": 150.00,
-      "tax": 210.00, "total": 1710.00, "exceedsEstimate": true,
+      "partsCost": 1200, "labourHours": 2, "labourRate": 150,
+      "tax": 210, "total": 1710, "exceedsEstimate": true,
       "decision": "pending", "decidedAt": null
     },
-    "canRate": false,
-    "rating": null
+    "photos": [
+      { "id": 1, "url": "<pre-signed S3 URL, 15 min>", "contentType": "image/jpeg", "createdAt": "…" }
+    ]
   }
   ```
-  `quote` is `null` when there is no quote. `canRate` is true only when `status = collected` and
-  no rating exists. Side exits (`returned_unrepaired`, `cancelled`) show `steps` up to that status.
+  `timeline` is oldest first. `quote` is `null` when there is no quote; money values are numbers.
   Never returns the customer's name, full phone or email.
 - **Errors:**
   | Status | Code | When |
   |---|---|---|
-  | 400 | `VALIDATION_ERROR` | bad code format (`field: code`) or phone not 4 digits (`field: phone`) |
-  | 403 | `TURNSTILE_FAILED` **(proposed)** | token missing, expired or rejected by Cloudflare |
-  | 404 | `NOT_FOUND` | code doesn't exist **or** digits don't match — same message: "We couldn't find a repair with that code and phone number." |
-  | 429 | `RATE_LIMITED` | more than 5 requests in a minute from this IP on this route |
+  | 400 | `VALIDATION_ERROR` | `phone` missing (`field: phone`) or not exactly 4 digits |
+  | 403 | `FORBIDDEN` | Turnstile token missing or rejected by Cloudflare |
+  | 404 | `NOT_FOUND` | code badly formatted, doesn't exist, **or** digits don't match — same message: "Tracking details not found." |
+  | 429 | `RATE_LIMITED` | more than 5 lookups in a minute from this IP |
   | 500 | `INTERNAL_ERROR` | unexpected server error (generic message) |
 
 ---
 
 ### PATCH /api/tracking/:code/quote
-- **Who:** public (code + last 4 phone digits). Rate-limited like the lookup.
-  Turnstile: not required **(proposed)** — the lookup already passed it and the action is limited
-  by code + phone + rate limit.
+- **Who:** public (code + last 4 phone digits). No Turnstile and no rate limit yet.
 - **Request:**
   ```json
   { "phone": "0003", "decision": "approved" }
   ```
-- **Validation:** `phone` exactly 4 digits (`field: phone`); `decision` is `approved` or
-  `rejected` (`field: decision`); no other fields (`allowOnly`).
-- **Rules:** only while the order is `awaiting_approval` and the quote is `pending`.
-  `approved` → order `in_repair`; `rejected` → order `returned_unrepaired`
-  (via `statusRules.assertTransition`). Sets `quotes.decision` and `decided_at`.
+- **Validation:** `phone` exactly 4 digits; `decision` is `approved` or `rejected`.
+- **Rules:** only while the order is `awaiting_approval` and its quote is `pending`.
+  `approved` → order `in_repair`; `rejected` → order `returned_unrepaired`. The status change and
+  `quotes.decision` / `decided_at` are saved in **one transaction**; the event is published after.
 - **Success 200:**
   ```json
-  { "trackingCode": "RS-3MX8TQ", "status": "in_repair",
-    "quote": { "decision": "approved", "decidedAt": "2026-11-24T12:30:00.000Z" } }
+  { "message": "Quote approved successfully.", "trackingCode": "RS-3MX8TQ",
+    "status": "in_repair", "decision": "approved" }
   ```
-- **Errors:** 400 `VALIDATION_ERROR` · 404 `NOT_FOUND` (same message as the lookup) ·
-  409 `QUOTE_NOT_PENDING` — order not awaiting approval / already decided ·
-  429 `RATE_LIMITED` · 500 `INTERNAL_ERROR`
+- **Errors:**
+  | Status | Code | When |
+  |---|---|---|
+  | 400 | `VALIDATION_ERROR` | bad `phone` or `decision` |
+  | 404 | `NOT_FOUND` | code / digits don't match (same message as the lookup) |
+  | 409 | `NOT_AWAITING_APPROVAL` | the order is not `awaiting_approval` (e.g. already decided) |
+  | 409 | `QUOTE_NOT_PENDING` | the order is awaiting approval but has no pending quote |
+  | 500 | `INTERNAL_ERROR` | unexpected server error |
 
 ---
 
 ### POST /api/tracking/:code/rating
-- **Who:** public (code + last 4 phone digits). Rate-limited.
+- **Who:** public (code + last 4 phone digits). No Turnstile and no rate limit yet.
 - **Request:**
   ```json
   { "phone": "0001", "score": 5, "comment": "Fast and friendly." }
   ```
-- **Validation:** `phone` 4 digits; `score` whole number 1–5 (`field: score`);
-  `comment` optional text, max 500 characters (`field: comment`); no other fields.
+- **Validation:** `phone` 4 digits; `score` whole number 1–5; `comment` optional text, max 500
+  characters.
 - **Rules:** only when the order is `collected`, and only once per order (`ratings.order_id`
   is unique). The rating is stored with the order's `technician_id`.
 - **Success 201:**
   ```json
-  { "trackingCode": "RS-7K4Q9P", "score": 5, "comment": "Fast and friendly.", "createdAt": "…" }
+  { "message": "Rating submitted successfully.",
+    "rating": { "id": 2, "score": 5, "comment": "Fast and friendly.", "createdAt": "…" } }
   ```
-- **Errors:** 400 `VALIDATION_ERROR` · 404 `NOT_FOUND` ·
-  409 `NOT_COLLECTED` — device not collected yet · 409 `ALREADY_RATED` ·
-  429 `RATE_LIMITED` · 500 `INTERNAL_ERROR`
+- **Errors:**
+  | Status | Code | When |
+  |---|---|---|
+  | 400 | `VALIDATION_ERROR` | bad `phone`, `score` or `comment` |
+  | 404 | `NOT_FOUND` | code / digits don't match |
+  | 409 | `NOT_COLLECTED` | the device has not been collected yet |
+  | 409 | `ALREADY_RATED` | this order already has a rating |
+  | 500 | `INTERNAL_ERROR` | unexpected server error |
 
 ---
 
 ### GET /api/notifications?status=
 - **Who:** admin.
-- **Request:** query `status` optional: `queued` | `sent` | `failed` (`field: status`).
+- **Request:** query `status` optional: `queued` | `sent` | `failed` (same list as the CHECK in
+  `schema.sql`).
 - **Success 200** (newest first, by `created_at`):
   ```json
-  [
-    { "id": 2, "orderId": 7, "trackingCode": "RS-H8N3RW", "type": "ready_for_pickup",
-      "recipientEmail": "mariam@example.test", "status": "failed", "attempts": 3,
-      "lastError": "Email address is not verified: mariam@example.test",
-      "sentAt": null, "createdAt": "…" }
-  ]
+  {
+    "notifications": [
+      { "id": 3, "orderId": 7, "trackingCode": "RS-H8N3RW", "type": "ready_for_pickup",
+        "recipientEmail": "mariam@example.test", "status": "failed", "attempts": 3,
+        "lastError": "Email address is not verified: mariam@example.test",
+        "sentAt": null, "createdAt": "…" }
+    ]
+  }
   ```
-- **Errors:** 400 `VALIDATION_ERROR` (bad status) · 401 `UNAUTHORIZED` · 403 `FORBIDDEN` (not admin) · 500
+- **Errors:**
+  | Status | Code | When |
+  |---|---|---|
+  | 400 | `VALIDATION_ERROR` | `status` is not queued / sent / failed (`field: status`) |
+  | 401 | `UNAUTHORIZED` | no token / bad or expired token |
+  | 403 | `FORBIDDEN` | not an admin |
+  | 500 | `INTERNAL_ERROR` | unexpected server error |
 
 ---
 
 ### POST /api/notifications/:id/attempts
 - **Who:** admin. Re-queues a **failed** notification ("Retry" button).
-- **Request:** no body. Path `id` = notification id (positive whole number, `field: id`).
-- **Rules:** only when `status = failed`. Sets `status = queued`, clears `last_error`, and sends
-  a message to SQS `notification-queue` (`NOTIFICATION_QUEUE_URL`). `attempts` is increased by the
-  worker when it tries again.
-- **Success 201** (a new attempt was created):
+- **Request:** no body. Path `id` = notification id (positive whole number).
+- **Rules:** only when `status = failed`. Sends `{ "notificationId": <id> }` to SQS
+  `notification-queue` (`NOTIFICATION_QUEUE_URL`), then sets `status = queued` and clears
+  `last_error`. `attempts` is increased by the worker when it tries again.
+- **Success 200:**
   ```json
-  { "id": 2, "status": "queued", "attempts": 3 }
+  { "message": "Notification queued for retry successfully.",
+    "notification": { "id": 3, "status": "queued" } }
   ```
-- **Errors:** 400 `VALIDATION_ERROR` · 401 · 403 · 404 `NOT_FOUND` ·
-  409 `NOT_FAILED` — only failed notifications can be retried · 500
+- **Errors:**
+  | Status | Code | When |
+  |---|---|---|
+  | 400 | `VALIDATION_ERROR` | `id` is not a positive whole number |
+  | 401 | `UNAUTHORIZED` | no token / bad or expired token |
+  | 403 | `FORBIDDEN` | not an admin |
+  | 404 | `NOT_FOUND` | no notification with this id |
+  | 409 | `NOT_FAILED` | only failed notifications can be retried |
+  | 500 | `INTERNAL_ERROR` | unexpected server error |
+
+**Postman:** every endpoint above is in `docs/postman/portal-service.postman_collection.json`.
 
 ---
 

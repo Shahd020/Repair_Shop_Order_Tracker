@@ -1,0 +1,2744 @@
+{
+  "info": {
+    "name": "Repair Shop — technicians-service (Service 3)",
+    "description": "Technicians, assignment and performance (Jomana, Team 02). {{baseUrl}} = http://localhost:3003. Login and the order lookup (0c) go to orders-service ({{ordersUrl}} = http://localhost:3001), so start BOTH services and Floci (DynamoDB technician-stats).\nBEFORE RUNNING: set the collection variable {{password}} (Current value) to the seed test password — ask the team privately. It is never stored in this file.\nRun IN ORDER. 0c reads GET /api/orders and picks the orders the tests need (unassigned phone / unassigned tablet / assigned / cancelled), so the collection keeps working after a re-seed.\nRequests that WRITE (marked ⚠):\n  2i creates ONE new console technician per run (random email + random password) → {{newTechId}}.\n  4n assigns {{phoneOrderId}} to the technician suggested in 3a — only when 3a found one; otherwise it expects 409 AT_CAPACITY (nothing saved).\n  5h / 5i switch the NEW technician available → unavailable (it has no orders, so nothing is reassigned).\nTechnician ids for Ahmed / Omar / Youssef / Karim are read from 1a (list) and 0b (login).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3003"
+    },
+    {
+      "key": "ordersUrl",
+      "value": "http://localhost:3001",
+      "description": "orders-service — the login endpoint lives there"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "description": "Seed test password — fill in Postman (Current value), ask the team privately"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "techToken",
+      "value": ""
+    },
+    {
+      "key": "karimTechId",
+      "value": "",
+      "description": "set by 0b"
+    },
+    {
+      "key": "ahmedTechId",
+      "value": "",
+      "description": "set by 1a — phone, full (2/2) in the seed"
+    },
+    {
+      "key": "omarTechId",
+      "value": "",
+      "description": "set by 1a — laptop"
+    },
+    {
+      "key": "youssefTechId",
+      "value": "",
+      "description": "set by 1a — tablet, unavailable in the seed"
+    },
+    {
+      "key": "phoneOrderId",
+      "value": "",
+      "description": "set by 0c"
+    },
+    {
+      "key": "tabletOrderId",
+      "value": "",
+      "description": "set by 0c"
+    },
+    {
+      "key": "assignedOrderId",
+      "value": "",
+      "description": "set by 0c"
+    },
+    {
+      "key": "closedOrderId",
+      "value": "",
+      "description": "set by 0c"
+    },
+    {
+      "key": "suggestedTechId",
+      "value": "",
+      "description": "set by 3a when a technician is suggested"
+    },
+    {
+      "key": "newTechId",
+      "value": "",
+      "description": "set by 2i"
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup — login + find test orders",
+      "description": "Saves {{token}}, {{techToken}}, {{karimTechId}} and the order ids used below.",
+      "item": [
+        {
+          "name": "0a Login admin (200) → saves {{token}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"role is admin\", () => pm.expect(j.user.role).to.eql(\"admin\"));",
+                  "pm.collectionVariables.set(\"token\", j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{ordersUrl}}/api/auth/login",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@repairshop.test\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "0b Login technician Karim (200) → saves {{techToken}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"role is technician\", () => pm.expect(j.user.role).to.eql(\"technician\"));",
+                  "pm.collectionVariables.set(\"techToken\", j.token);",
+                  "pm.test(\"login returns technicianId\", () => pm.expect(j.user.technicianId).to.be.a(\"number\"));",
+                  "pm.collectionVariables.set(\"karimTechId\", j.user.technicianId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{ordersUrl}}/api/auth/login",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"karim.console@repairshop.test\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "0c Find test orders (orders-service GET /api/orders)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const orders = pm.response.json().orders;",
+                  "const CLOSED = [\"collected\", \"returned_unrepaired\", \"cancelled\"];",
+                  "const open = (o) => !CLOSED.includes(o.status);",
+                  "const pick = (key, o) => { pm.collectionVariables.set(key, o ? o.id : \"\"); pm.test(key + \" found\" + (o ? \" (\" + o.trackingCode + \")\" : \"\"), () => pm.expect(o, \"no matching order in the data\").to.be.an(\"object\")); };",
+                  "pick(\"phoneOrderId\", orders.find((o) => open(o) && !o.technician && o.device.type === \"phone\"));",
+                  "pick(\"tabletOrderId\", orders.find((o) => open(o) && !o.technician && o.device.type === \"tablet\"));",
+                  "pick(\"assignedOrderId\", orders.find((o) => open(o) && o.technician));",
+                  "pick(\"closedOrderId\", orders.find((o) => o.status === \"cancelled\" && !o.technician));",
+                  "pm.collectionVariables.set(\"suggestedTechId\", \"\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ordersUrl}}/api/orders",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1 List — GET /api/technicians",
+      "description": "Admin only. Read-only. 1a saves the seed technicians' ids.",
+      "item": [
+        {
+          "name": "1a List as admin (200) → saves technician ids",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().technicians;",
+                  "pm.test(\"technicians have workload fields\", () => pm.expect(list[0]).to.include.keys(\"id\", \"userId\", \"name\", \"email\", \"specialization\", \"maxActiveJobs\", \"isAvailable\", \"activeJobs\"));",
+                  "pm.test(\"no password hash in the response\", () => pm.expect(pm.response.text()).to.not.match(/password/i));",
+                  "pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });",
+                  "const id = (email) => { const t = list.find((x) => x.email === email); return t ? t.id : \"\"; };",
+                  "pm.collectionVariables.set(\"ahmedTechId\", id(\"ahmed.phone@repairshop.test\"));",
+                  "pm.collectionVariables.set(\"omarTechId\", id(\"omar.laptop@repairshop.test\"));",
+                  "pm.collectionVariables.set(\"youssefTechId\", id(\"youssef.tablet@repairshop.test\"));",
+                  "pm.test(\"seed technicians found\", () => [\"ahmedTechId\", \"omarTechId\", \"youssefTechId\"].forEach((k) => pm.expect(pm.collectionVariables.get(k)).to.not.eql(\"\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1b As technician (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1c No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 Create — POST /api/technicians",
+      "description": "Admin only. 2i WRITES: one new console technician per run.",
+      "item": [
+        {
+          "name": "2a Empty body (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is name\", () => pm.expect(pm.response.json().error.field).to.eql(\"name\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2b Specialization \"drone\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is specialization\", () => pm.expect(pm.response.json().error.field).to.eql(\"specialization\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Tech\",\n  \"email\": \"postman.tech@example.test\",\n  \"password\": \"{{$randomPassword}}\",\n  \"specialization\": \"drone\",\n  \"maxActiveJobs\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2c maxActiveJobs 11 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is maxActiveJobs\", () => pm.expect(pm.response.json().error.field).to.eql(\"maxActiveJobs\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Tech\",\n  \"email\": \"postman.tech@example.test\",\n  \"password\": \"{{$randomPassword}}\",\n  \"specialization\": \"console\",\n  \"maxActiveJobs\": 11\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2d Sneaky field \"role\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is role\", () => pm.expect(pm.response.json().error.field).to.eql(\"role\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Tech\",\n  \"email\": \"postman.tech@example.test\",\n  \"password\": \"{{$randomPassword}}\",\n  \"specialization\": \"console\",\n  \"maxActiveJobs\": 2,\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2e Email already used (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code CONFLICT\", () => pm.expect(pm.response.json().error.code).to.eql(\"CONFLICT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Tech\",\n  \"email\": \"admin@repairshop.test\",\n  \"password\": \"{{$randomPassword}}\",\n  \"specialization\": \"console\",\n  \"maxActiveJobs\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2f Body is not JSON (415)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNSUPPORTED_MEDIA_TYPE\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNSUPPORTED_MEDIA_TYPE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "name=Postman"
+            }
+          }
+        },
+        {
+          "name": "2g As technician (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2h No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "2i ⚠ Create console technician (201) → saves {{newTechId}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "const t = pm.response.json().technician;",
+                  "pm.test(\"technician created, available\", () => { pm.expect(t.role).to.eql(\"technician\"); pm.expect(t.specialization).to.eql(\"console\"); pm.expect(t.isAvailable).to.eql(true); });",
+                  "pm.test(\"password never returned\", () => pm.expect(pm.response.text()).to.not.match(/password/i));",
+                  "pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });",
+                  "pm.collectionVariables.set(\"newTechId\", t.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test Technician\",\n  \"email\": \"postman.tech.{{$timestamp}}@example.test\",\n  \"password\": \"{{$randomPassword}}\",\n  \"specialization\": \"console\",\n  \"maxActiveJobs\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 Suggestion — GET /api/assignments/suggestion?orderId=",
+      "description": "Admin only. Read-only. 3a saves {{suggestedTechId}} for 4n.",
+      "item": [
+        {
+          "name": "3a Suggest for an unassigned phone order (200, or 409 if nobody has capacity)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 suggestion, or 409 NO_TECHNICIAN_AVAILABLE\", () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));",
+                  "const j = pm.response.json();",
+                  "if (pm.response.code === 200) {",
+                  "  const t = j.suggestion.suggestedTechnician;",
+                  "  pm.test(\"suggested technician fits: phone, available, has capacity\", () => { pm.expect(t.specialization).to.eql(\"phone\"); pm.expect(t.isAvailable).to.eql(true); pm.expect(t.activeJobs).to.be.below(t.maxActiveJobs); });",
+                  "  pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });",
+                  "  pm.collectionVariables.set(\"suggestedTechId\", t.id);",
+                  "} else {",
+                  "  pm.test(\"error code NO_TECHNICIAN_AVAILABLE\", () => pm.expect(pm.response.json().error.code).to.eql(\"NO_TECHNICIAN_AVAILABLE\"));",
+                  "  pm.collectionVariables.set(\"suggestedTechId\", \"\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/suggestion?orderId={{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "suggestion"
+              ],
+              "query": [
+                {
+                  "key": "orderId",
+                  "value": "{{phoneOrderId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3b Tablet order, only tablet tech unavailable (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NO_TECHNICIAN_AVAILABLE\", () => pm.expect(pm.response.json().error.code).to.eql(\"NO_TECHNICIAN_AVAILABLE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/suggestion?orderId={{tabletOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "suggestion"
+              ],
+              "query": [
+                {
+                  "key": "orderId",
+                  "value": "{{tabletOrderId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3c Order already assigned (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code ORDER_ALREADY_ASSIGNED\", () => pm.expect(pm.response.json().error.code).to.eql(\"ORDER_ALREADY_ASSIGNED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/suggestion?orderId={{assignedOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "suggestion"
+              ],
+              "query": [
+                {
+                  "key": "orderId",
+                  "value": "{{assignedOrderId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3d Cancelled order (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code ORDER_CLOSED\", () => pm.expect(pm.response.json().error.code).to.eql(\"ORDER_CLOSED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/suggestion?orderId={{closedOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "suggestion"
+              ],
+              "query": [
+                {
+                  "key": "orderId",
+                  "value": "{{closedOrderId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3e Missing orderId (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is orderId\", () => pm.expect(pm.response.json().error.field).to.eql(\"orderId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/suggestion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "suggestion"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3f orderId \"abc\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is orderId\", () => pm.expect(pm.response.json().error.field).to.eql(\"orderId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/suggestion?orderId=abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "suggestion"
+              ],
+              "query": [
+                {
+                  "key": "orderId",
+                  "value": "abc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3g Order 999999 (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/suggestion?orderId=999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "suggestion"
+              ],
+              "query": [
+                {
+                  "key": "orderId",
+                  "value": "999999"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3h As technician (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/suggestion?orderId={{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "suggestion"
+              ],
+              "query": [
+                {
+                  "key": "orderId",
+                  "value": "{{phoneOrderId}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3i No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/suggestion?orderId={{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "suggestion"
+              ],
+              "query": [
+                {
+                  "key": "orderId",
+                  "value": "{{phoneOrderId}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 Assign — PUT /api/assignments/:orderId",
+      "description": "Admin only. Every rule is checked before anything is saved. 4n WRITES (only if 3a suggested someone).",
+      "item": [
+        {
+          "name": "4a technicianId \"abc\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is technicianId\", () => pm.expect(pm.response.json().error.field).to.eql(\"technicianId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{phoneOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4b Sneaky field \"status\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is status\", () => pm.expect(pm.response.json().error.field).to.eql(\"status\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{phoneOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": 1,\n  \"status\": \"collected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4c Order id \"abc\" in the URL (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is orderId\", () => pm.expect(pm.response.json().error.field).to.eql(\"orderId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "abc"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4d Body is not JSON (415)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNSUPPORTED_MEDIA_TYPE\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNSUPPORTED_MEDIA_TYPE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{phoneOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "technicianId=1"
+            }
+          }
+        },
+        {
+          "name": "4e As technician (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{phoneOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4f No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{phoneOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "4g Order 999999 (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "999999"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": {{ahmedTechId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4h Technician 999999 (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{phoneOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": 999999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4i Laptop technician on a phone order (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code TECHNICIAN_SPECIALIZATION_MISMATCH\", () => pm.expect(pm.response.json().error.code).to.eql(\"TECHNICIAN_SPECIALIZATION_MISMATCH\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{phoneOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": {{omarTechId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4j Unavailable technician (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code TECHNICIAN_UNAVAILABLE\", () => pm.expect(pm.response.json().error.code).to.eql(\"TECHNICIAN_UNAVAILABLE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{tabletOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{tabletOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": {{youssefTechId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4k Technician at capacity — Ahmed 2/2 (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code AT_CAPACITY\", () => pm.expect(pm.response.json().error.code).to.eql(\"AT_CAPACITY\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{phoneOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": {{ahmedTechId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4l Order already assigned (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code ORDER_ALREADY_ASSIGNED\", () => pm.expect(pm.response.json().error.code).to.eql(\"ORDER_ALREADY_ASSIGNED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{assignedOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{assignedOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": {{ahmedTechId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4m Cancelled order (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code ORDER_CLOSED\", () => pm.expect(pm.response.json().error.code).to.eql(\"ORDER_CLOSED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{closedOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{closedOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": {{karimTechId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4n ⚠ Assign the suggested technician (200; 409 AT_CAPACITY if 3a found nobody)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Use the technician 3a suggested. If there was none, try Ahmed (full) → 409 AT_CAPACITY, nothing saved.",
+                  "const s = pm.collectionVariables.get(\"suggestedTechId\");",
+                  "pm.variables.set(\"assignTechId\", s || pm.collectionVariables.get(\"ahmedTechId\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suggested = pm.collectionVariables.get(\"suggestedTechId\");",
+                  "const j = pm.response.json();",
+                  "if (suggested) {",
+                  "  pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"order assigned to the suggested technician\", () => { pm.expect(String(j.assignment.technicianId)).to.eql(String(suggested)); pm.expect(j.assignment.activeJobsAfterAssignment).to.be.a(\"number\"); });",
+                  "  pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });",
+                  "} else {",
+                  "  pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "  pm.test(\"error code AT_CAPACITY\", () => pm.expect(pm.response.json().error.code).to.eql(\"AT_CAPACITY\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{phoneOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{phoneOrderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": {{assignTechId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 Availability — PATCH /api/technicians/:id/availability",
+      "description": "Admin only. 5h/5i WRITE, but only on the technician created in 2i (no orders → nothing reassigned).",
+      "item": [
+        {
+          "name": "5a isAvailable \"yes\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is isAvailable\", () => pm.expect(pm.response.json().error.field).to.eql(\"isAvailable\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{newTechId}}/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{newTechId}}",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": \"yes\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5b Sneaky field \"maxActiveJobs\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is maxActiveJobs\", () => pm.expect(pm.response.json().error.field).to.eql(\"maxActiveJobs\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{newTechId}}/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{newTechId}}",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": true,\n  \"maxActiveJobs\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5c Body is not JSON (415)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNSUPPORTED_MEDIA_TYPE\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNSUPPORTED_MEDIA_TYPE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{newTechId}}/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{newTechId}}",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "isAvailable=true"
+            }
+          }
+        },
+        {
+          "name": "5d As technician (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{karimTechId}}/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{karimTechId}}",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5e No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{newTechId}}/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{newTechId}}",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "5f Technician 999999, available (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/999999/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "999999",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5g Technician 999999, unavailable (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/999999/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "999999",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5h ⚠ New technician → available (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().result;",
+                  "pm.test(\"available, nothing moved\", () => { pm.expect(r.isAvailable).to.eql(true); pm.expect(r.reassignedOrders).to.eql([]); pm.expect(r.unassignedOrders).to.eql([]); });",
+                  "pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{newTechId}}/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{newTechId}}",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5i ⚠ New technician → unavailable (200, no orders to reassign)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().result;",
+                  "pm.test(\"unavailable, nothing reassigned\", () => { pm.expect(r.isAvailable).to.eql(false); pm.expect(r.reassignedOrders).to.eql([]); pm.expect(r.unassignedOrders).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{newTechId}}/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{newTechId}}",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 Jobs — GET /api/technicians/:id/jobs",
+      "description": "Admin, or the technician themselves. Read-only.",
+      "item": [
+        {
+          "name": "6a Omar's jobs as admin (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().result;",
+                  "pm.test(\"count matches the list\", () => pm.expect(r.totalActiveJobs).to.eql(r.jobs.length));",
+                  "pm.test(\"no closed orders\", () => pm.expect(r.jobs.every((j) => ![\"collected\", \"returned_unrepaired\", \"cancelled\"].includes(j.status))).to.eql(true));",
+                  "pm.test(\"overdue jobs first\", () => { const i = r.jobs.findIndex((j) => !j.isOverdue); pm.expect(i === -1 || r.jobs.slice(i).every((j) => !j.isOverdue)).to.eql(true); });",
+                  "pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{omarTechId}}/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{omarTechId}}",
+                "jobs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "6b Karim views his own jobs (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"his own id\", () => pm.expect(String(pm.response.json().result.technicianId)).to.eql(String(pm.collectionVariables.get(\"karimTechId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{karimTechId}}/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{karimTechId}}",
+                "jobs"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6c Karim views Omar's jobs (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{omarTechId}}/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{omarTechId}}",
+                "jobs"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6d Technician 999999 as admin (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/999999/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "999999",
+                "jobs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "6e Id \"abc\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is id\", () => pm.expect(pm.response.json().error.field).to.eql(\"id\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/abc/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "abc",
+                "jobs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "6f No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{omarTechId}}/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{omarTechId}}",
+                "jobs"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 Performance (all) — GET /api/technicians/performance",
+      "description": "Admin only. Read-only (PostgreSQL + DynamoDB technician-stats).",
+      "item": [
+        {
+          "name": "7a All as admin (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().performances;",
+                  "pm.test(\"every technician has a stats key (object or null)\", () => { pm.expect(list).to.be.an(\"array\").that.is.not.empty; list.forEach((p) => pm.expect(p).to.have.property(\"stats\")); });",
+                  "pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![\"stats\"].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "performance"
+              ]
+            }
+          }
+        },
+        {
+          "name": "7b As technician (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "performance"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7c No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "performance"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 Performance (one) — GET /api/technicians/:id/performance",
+      "description": "Admin, or the technician themselves. Read-only.",
+      "item": [
+        {
+          "name": "8a Omar's performance as admin (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json().performance;",
+                  "pm.test(\"profile + stats\", () => { pm.expect(String(p.id)).to.eql(String(pm.collectionVariables.get(\"omarTechId\"))); pm.expect(p).to.have.property(\"stats\"); pm.expect(p.stats === null || typeof p.stats === \"object\").to.eql(true); });",
+                  "pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![\"stats\"].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{omarTechId}}/performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{omarTechId}}",
+                "performance"
+              ]
+            }
+          }
+        },
+        {
+          "name": "8b Karim views his own performance (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{karimTechId}}/performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{karimTechId}}",
+                "performance"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "8c Karim views Omar's performance (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/{{omarTechId}}/performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "{{omarTechId}}",
+                "performance"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "8d Technician 999999 as admin (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/999999/performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "999999",
+                "performance"
+              ]
+            }
+          }
+        },
+        {
+          "name": "8e Id \"abc\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is id\", () => pm.expect(pm.response.json().error.field).to.eql(\"id\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/abc/performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "abc",
+                "performance"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -153,7 +153,7 @@ async function assignTechnician(orderId, technicianId) {
     if (activeJobs >= technician.max_active_jobs) {
       throw conflict(
         'This technician has reached their active-job limit.',
-        'TECHNICIAN_AT_CAPACITY'
+        'AT_CAPACITY'
       );
     }
 
