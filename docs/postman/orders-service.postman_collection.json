@@ -477,7 +477,8 @@
                 "exec": [
                   "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
                   "const j = pm.response.json();",
-                  "pm.test(\"has orders + summary\", () => { pm.expect(j.orders).to.be.an(\"array\"); pm.expect(j.summary).to.have.keys(\"total\", \"open\", \"overdue\"); });",
+                  "pm.test(\"has orders + summary\", () => { pm.expect(j.orders).to.be.an(\"array\"); pm.expect(j.summary).to.have.keys(\"total\", \"open\", \"overdue\", \"awaitingApproval\", \"readyForPickup\"); });",
+                  "pm.test(\"summary counts are whole numbers, status counts within open\", () => { const s = j.summary; [\"awaitingApproval\", \"readyForPickup\"].forEach((k) => { pm.expect(s[k]).to.be.a(\"number\"); pm.expect(Number.isInteger(s[k]) && s[k] >= 0).to.equal(true); }); pm.expect(s.awaitingApproval + s.readyForPickup).to.be.at.most(s.open); });",
                   "pm.test(\"overdue orders come first\", () => { const i = j.orders.findIndex(o => !o.isOverdue); pm.expect(j.orders.slice(i).some(o => o.isOverdue)).to.eql(false); });"
                 ]
               }
