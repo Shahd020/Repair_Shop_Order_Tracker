@@ -19,6 +19,7 @@
     "@aws-sdk/lib-dynamodb": "^3.1177.0",
     "@aws-sdk/s3-request-presigner": "^3.1177.0",
     "express": "^4.22.3",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "serverless-http": "^3.2.0"
   }
 }

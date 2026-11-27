@@ -124,11 +124,12 @@ Local base URL: `http://localhost:3001`. JSON uses camelCase. Every POST/PATCH n
         "technician": { "id": 2, "name": "Omar Ali" },
         "dueAt": "…", "createdAt": "…", "collectedAt": null }
     ],
-    "summary": { "total": 15, "open": 11, "overdue": 2 }
+    "summary": { "total": 15, "open": 11, "overdue": 2, "awaitingApproval": 1, "readyForPickup": 2 }
   }
   ```
   `summary` always counts **all** orders (not just the filtered ones) — for the top bar
-  "11 open · 2 overdue" and the sidebar count.
+  "11 open · 2 overdue", the summary boxes and the sidebar count. `awaitingApproval` /
+  `readyForPickup` = orders currently in that status.
 - **Errors:** 400 `VALIDATION_ERROR` (bad value or unknown param, with `field`) ·
   401 `UNAUTHORIZED` · 403 `FORBIDDEN` · 500 `INTERNAL_ERROR`
 

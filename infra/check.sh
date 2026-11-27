@@ -88,6 +88,22 @@ check_ses() {
         --query "VerificationAttributes.\"$email\".VerificationStatus" --output text)" == "Success" ]]
 }
 
+check_lambda_active() {
+    [[ "$(awsl lambda get-function-configuration --function-name "$1" \
+        --query '[State, LastUpdateStatus]' --output text)" == $'Active\tSuccessful' ]]
+}
+
+check_api() {
+    [[ "$(awsl apigatewayv2 get-apis --query "Items[?Name=='repair-shop-api'] | length(@)" --output text)" == "1" ]]
+}
+
+check_api_401() {   # GET /api/orders through API Gateway without a token → 401 in our error format
+    local url
+    url="$(cat "$(dirname "$0")/.api-url" 2>/dev/null)" || return 1
+    [[ -n "$url" ]] || return 1
+    curl -s -m 60 "$url/api/orders" | json_test "j.error && j.error.code === 'UNAUTHORIZED'"
+}
+
 echo "Checking Floci infrastructure..."
 echo ""
 
@@ -104,6 +120,11 @@ check "SNS → SQS subscription"                           check_subscription
 check "SQS queue policy allows SNS order-events"         check_queue_policy
 check "Secret repair-shop/config has all 11 keys"        check_secret_keys
 check "SES sender (SES_FROM_EMAIL) verified: Success"    check_ses
+check "Lambda repair-shop-orders Active"                 check_lambda_active repair-shop-orders
+check "Lambda repair-shop-portal Active"                 check_lambda_active repair-shop-portal
+check "Lambda repair-shop-technicians Active"            check_lambda_active repair-shop-technicians
+check "API Gateway HTTP API: repair-shop-api"            check_api
+check "API URL (infra/.api-url): GET /api/orders → 401"  check_api_401
 
 echo ""
 echo "=================================="
