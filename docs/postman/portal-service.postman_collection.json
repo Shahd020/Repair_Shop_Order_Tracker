@@ -1,0 +1,1410 @@
+{
+  "info": {
+    "name": "Repair Shop — portal-service (Service 2)",
+    "description": "Customer tracking + admin notifications (Engy, Team 02). {{baseUrl}} = http://localhost:3002. Login goes to orders-service ({{ordersUrl}} = http://localhost:3001), so start BOTH services and Floci.\nBEFORE RUNNING: set the collection variable {{password}} (Current value) to the seed test password — ask the team privately. It is never stored in this file.\nTurnstile: .env.example uses Cloudflare's TEST secret, which accepts the dummy token in {{turnstileToken}} (needs internet).\nRATE LIMIT: the lookup (folder 1) allows 5 requests per minute per IP. Folder 1 sends 4. Running the collection twice within one minute → 429 on folder 1. To test the 429 on purpose: send 1a six times quickly.\nRequests that WRITE (last in their folder, tolerant on a second run):\n  2e approves the quote of {{decisionCode}} (→ in_repair). A second run gets 409 NOT_AWAITING_APPROVAL, which also passes.\n  3f rates {{rateCode}} (201 the first time after a re-seed, 409 ALREADY_RATED after that — both pass).\n  5f retries a FAILED notification if one exists (200), otherwise expects 409 NOT_FAILED.\nAfter a re-seed: set decisionCode = RS-3MX8TQ and decisionPhone = 0003 (RS-YG3EVA is a leftover test order).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3002"
+    },
+    {
+      "key": "ordersUrl",
+      "value": "http://localhost:3001",
+      "description": "orders-service — the login endpoint lives there"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "description": "Seed test password — fill in Postman (Current value), ask the team privately"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "techToken",
+      "value": ""
+    },
+    {
+      "key": "turnstileToken",
+      "value": "XXXX.DUMMY.TOKEN.XXXX",
+      "description": "Cloudflare test token (works with the test secret from .env.example)"
+    },
+    {
+      "key": "lookupCode",
+      "value": "RS-3MX8TQ",
+      "description": "seed order with a quote (Nour, phone …0003)"
+    },
+    {
+      "key": "lookupPhone",
+      "value": "0003"
+    },
+    {
+      "key": "decisionCode",
+      "value": "RS-YG3EVA",
+      "description": "an order in awaiting_approval with a pending quote. After a re-seed: RS-3MX8TQ"
+    },
+    {
+      "key": "decisionPhone",
+      "value": "0002",
+      "description": "After a re-seed: 0003"
+    },
+    {
+      "key": "notAwaitingCode",
+      "value": "RS-9HJ3LC",
+      "description": "in_repair (not awaiting approval)"
+    },
+    {
+      "key": "notAwaitingPhone",
+      "value": "0004"
+    },
+    {
+      "key": "notCollectedCode",
+      "value": "RS-P2VW6D",
+      "description": "not collected yet"
+    },
+    {
+      "key": "notCollectedPhone",
+      "value": "0002"
+    },
+    {
+      "key": "ratedCode",
+      "value": "RS-4ZC7MV",
+      "description": "collected and already rated (seed)"
+    },
+    {
+      "key": "ratedPhone",
+      "value": "0002"
+    },
+    {
+      "key": "rateCode",
+      "value": "RS-7K4Q9P",
+      "description": "collected; unrated right after a re-seed"
+    },
+    {
+      "key": "ratePhone",
+      "value": "0001"
+    },
+    {
+      "key": "sentNotificationId",
+      "value": "1",
+      "description": "seed notification with status sent"
+    },
+    {
+      "key": "retryId",
+      "value": "",
+      "description": "set by 4a: a failed notification, or sentNotificationId if none"
+    },
+    {
+      "key": "retryExpect",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Login — POST {{ordersUrl}}/api/auth/login",
+      "description": "Saves {{token}} (admin) and {{techToken}} (Karim) for the notification endpoints.",
+      "item": [
+        {
+          "name": "0a Login admin (200) → saves {{token}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"role is admin\", () => pm.expect(j.user.role).to.eql(\"admin\"));",
+                  "pm.collectionVariables.set(\"token\", j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{ordersUrl}}/api/auth/login",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@repairshop.test\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "0b Login technician Karim (200) → saves {{techToken}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"role is technician\", () => pm.expect(j.user.role).to.eql(\"technician\"));",
+                  "pm.collectionVariables.set(\"techToken\", j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{ordersUrl}}/api/auth/login",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"karim.console@repairshop.test\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1 Track — GET /api/tracking/:code?phone=",
+      "description": "Public + Turnstile header. Rate-limited: 5 per minute per IP (this folder sends 4). Read-only.",
+      "item": [
+        {
+          "name": "1a Track {{lookupCode}} with the right digits (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"tracking code + status\", () => { pm.expect(j.trackingCode).to.eql(pm.collectionVariables.get(\"lookupCode\")); pm.expect(j.status).to.be.a(\"string\"); });",
+                  "pm.test(\"timeline is a list, oldest first\", () => { pm.expect(j.timeline).to.be.an(\"array\").that.is.not.empty; pm.expect(j.timeline[0].fromStatus).to.eql(null); });",
+                  "pm.test(\"quote money values are numbers\", () => { pm.expect(j.quote).to.be.an(\"object\"); pm.expect(j.quote.total).to.be.a(\"number\"); pm.expect(j.quote.partsCost).to.be.a(\"number\"); });",
+                  "pm.test(\"never returns customer name / phone / email\", () => pm.expect(j).to.not.have.any.keys(\"customer\", \"customerName\", \"name\", \"phone\", \"customerPhone\", \"email\", \"customerEmail\"));",
+                  "pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{lookupCode}}?phone={{lookupPhone}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{lookupCode}}"
+              ],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "{{lookupPhone}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "1b Track with the wrong digits (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));",
+                  "pm.test(\"generic message (does not say which part was wrong)\", () => pm.expect(pm.response.json().error.message).to.eql(\"Tracking details not found.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{lookupCode}}?phone=9999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{lookupCode}}"
+              ],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "9999"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "1c Track with phone \"12\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{lookupCode}}?phone=12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{lookupCode}}"
+              ],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "12"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "1d Track without Turnstile token (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{lookupCode}}?phone={{lookupPhone}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{lookupCode}}"
+              ],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "{{lookupPhone}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 Quote decision — PATCH /api/tracking/:code/quote",
+      "description": "Public (code + last 4 digits). 2e WRITES: approves {{decisionCode}}.",
+      "item": [
+        {
+          "name": "2a Decision \"maybe\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{decisionCode}}/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{decisionCode}}",
+                "quote"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{decisionPhone}}\",\n  \"decision\": \"maybe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "2b Phone \"abcd\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{decisionCode}}/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{decisionCode}}",
+                "quote"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"abcd\",\n  \"decision\": \"approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "2c Wrong digits (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{decisionCode}}/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{decisionCode}}",
+                "quote"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"9999\",\n  \"decision\": \"approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "2d Order not awaiting approval — {{notAwaitingCode}} (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_AWAITING_APPROVAL\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_AWAITING_APPROVAL\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{notAwaitingCode}}/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{notAwaitingCode}}",
+                "quote"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{notAwaitingPhone}}\",\n  \"decision\": \"approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "2e ⚠ Approve quote of {{decisionCode}} (200; 409 on a second run)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 approved, or 409 NOT_AWAITING_APPROVAL if already decided\", () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));",
+                  "const j = pm.response.json();",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"order moved to in_repair\", () => { pm.expect(j.status).to.eql(\"in_repair\"); pm.expect(j.decision).to.eql(\"approved\"); });",
+                  "  pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });",
+                  "} else {",
+                  "  pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "  pm.test(\"error code NOT_AWAITING_APPROVAL\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_AWAITING_APPROVAL\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{decisionCode}}/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{decisionCode}}",
+                "quote"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{decisionPhone}}\",\n  \"decision\": \"approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 Rating — POST /api/tracking/:code/rating",
+      "description": "Public (code + last 4 digits). 3f WRITES a rating the first time after a re-seed.",
+      "item": [
+        {
+          "name": "3a Score 7 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{rateCode}}/rating",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{rateCode}}",
+                "rating"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{ratePhone}}\",\n  \"score\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "3b Comment is not text (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{rateCode}}/rating",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{rateCode}}",
+                "rating"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{ratePhone}}\",\n  \"score\": 5,\n  \"comment\": 123\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "3c Wrong digits (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{rateCode}}/rating",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{rateCode}}",
+                "rating"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"9999\",\n  \"score\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "3d Not collected yet — {{notCollectedCode}} (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_COLLECTED\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_COLLECTED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{notCollectedCode}}/rating",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{notCollectedCode}}",
+                "rating"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{notCollectedPhone}}\",\n  \"score\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "3e Already rated — {{ratedCode}} (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code ALREADY_RATED\", () => pm.expect(pm.response.json().error.code).to.eql(\"ALREADY_RATED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{ratedCode}}/rating",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{ratedCode}}",
+                "rating"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{ratedPhone}}\",\n  \"score\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "3f ⚠ Rate {{rateCode}} (201; 409 if already rated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 created, or 409 ALREADY_RATED\", () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                  "const j = pm.response.json();",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test(\"rating saved\", () => { pm.expect(j.rating.score).to.eql(5); pm.expect(j.rating.createdAt).to.be.a(\"string\"); });",
+                  "  pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });",
+                  "} else {",
+                  "  pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "  pm.test(\"error code ALREADY_RATED\", () => pm.expect(pm.response.json().error.code).to.eql(\"ALREADY_RATED\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracking/{{rateCode}}/rating",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tracking",
+                "{{rateCode}}",
+                "rating"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{ratePhone}}\",\n  \"score\": 5,\n  \"comment\": \"Fast and friendly (Postman test).\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 Notifications — GET /api/notifications?status=",
+      "description": "Admin only. Read-only. 4a picks the notification that 5f retries.",
+      "item": [
+        {
+          "name": "4a List all as admin (200) → picks {{retryId}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().notifications;",
+                  "pm.test(\"notifications is a list with camelCase fields\", () => { pm.expect(list).to.be.an(\"array\"); if (list.length) pm.expect(list[0]).to.include.keys(\"id\", \"orderId\", \"trackingCode\", \"recipientEmail\", \"status\", \"attempts\", \"lastError\", \"sentAt\", \"createdAt\"); });",
+                  "pm.test(\"newest first\", () => { for (let i = 1; i < list.length; i += 1) pm.expect(new Date(list[i - 1].createdAt) >= new Date(list[i].createdAt)).to.eql(true); });",
+                  "pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });",
+                  "const failed = list.find((n) => n.status === \"failed\");",
+                  "pm.collectionVariables.set(\"retryId\", failed ? failed.id : pm.collectionVariables.get(\"sentNotificationId\"));",
+                  "pm.collectionVariables.set(\"retryExpect\", failed ? \"200\" : \"409\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "4b Filter status=sent (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"all are sent\", () => pm.expect(pm.response.json().notifications.every((n) => n.status === \"sent\")).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications?status=sent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "sent"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4c Unknown status \"pending\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is status\", () => pm.expect(pm.response.json().error.field).to.eql(\"status\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications?status=pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4d status given twice (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"field is status\", () => pm.expect(pm.response.json().error.field).to.eql(\"status\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications?status=sent&status=failed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "sent"
+                },
+                {
+                  "key": "status",
+                  "value": "failed"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4e As technician (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4f No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 Retry — POST /api/notifications/:id/attempts",
+      "description": "Admin only. 5f WRITES only if a failed notification exists (→ queued + SQS message).",
+      "item": [
+        {
+          "name": "5a Id \"abc\" (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/abc/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "abc",
+                "attempts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5b Id 999999 (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/999999/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "999999",
+                "attempts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5c Retry a SENT notification (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code NOT_FAILED\", () => pm.expect(pm.response.json().error.code).to.eql(\"NOT_FAILED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/{{sentNotificationId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{sentNotificationId}}",
+                "attempts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5d As technician (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/{{sentNotificationId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{sentNotificationId}}",
+                "attempts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5e No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"shared error format { error: { code, message } }\", () => { const e = pm.response.json().error; pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code UNAUTHORIZED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/{{sentNotificationId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{sentNotificationId}}",
+                "attempts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "5f ⚠ Retry {{retryId}} (200 if it was failed, else 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = Number(pm.collectionVariables.get(\"retryExpect\") || 409);",
+                  "pm.test(\"status is \" + expected, () => pm.response.to.have.status(expected));",
+                  "const j = pm.response.json();",
+                  "if (expected === 200) pm.test(\"now queued\", () => pm.expect(j.notification.status).to.eql(\"queued\"));",
+                  "else pm.test(\"error code NOT_FAILED\", () => pm.expect(j.error.code).to.eql(\"NOT_FAILED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/{{retryId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{retryId}}",
+                "attempts"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
