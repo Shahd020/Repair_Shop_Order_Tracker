@@ -58,6 +58,7 @@
 .orders-tbl .due.is-late small { color: var(--danger); }
 .orders-tbl td .empty { padding: var(--s4) var(--s2); }
 .list-note { margin: var(--s2) 0 0; }
+.match-count { margin: 0 0 var(--s2); min-height: 1.5em; }
 
 /* New order dialog: wider than the confirm dialog, sections as fieldsets. */
 .dialog.order-dialog { width: min(640px, calc(100vw - 2 * var(--s4))); max-height: calc(100vh - 2 * var(--s5)); }
@@ -74,6 +75,72 @@
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s4); }
 .form-grid .span-2 { grid-column: 1 / -1; }
 .order-dialog .btn-row { margin-top: var(--s2); }
+
+/* ---------- Order detail (admin/order.html) ---------- */
+.back-link {
+  display: inline-flex; align-items: center; gap: var(--s1); margin-bottom: var(--s3);
+  color: var(--ink-2); font-size: var(--fs-meta); font-weight: 500; text-decoration: none;
+}
+.back-link:hover { color: var(--ink); }
+.back-link .icon { width: 16px; height: 16px; }
+
+.order-head { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); }
+.order-title { display: flex; align-items: center; gap: var(--s2); }
+.order-title h1 { margin: 0; font-size: var(--fs-h1); font-weight: 500; letter-spacing: .01em; }
+.copy-btn .icon { width: 16px; height: 16px; }
+.order-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.order-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); margin: 0; color: var(--ink-2); font-size: var(--fs-meta); }
+.order-meta .dot { color: var(--ink-3); }
+
+.order-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: var(--s4); align-items: start; }
+.order-col { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.order-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
+
+/* Label / value list inside the Customer and Device panels. */
+.details { display: grid; grid-template-columns: max-content 1fr; gap: var(--s2) var(--s4); margin: 0; }
+.details dt { color: var(--ink-2); font-size: var(--fs-meta); }
+.details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.details dd.pre { white-space: pre-line; }
+.plain-link { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line-strong); }
+.plain-link:hover { border-bottom-color: var(--ink); }
+
+/* Quote */
+.quote-decision { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
+.quote-diagnosis { margin: 0 0 var(--s3); white-space: pre-line; }
+.quote-within { margin: var(--s3) 0 0; }
+.kv small { display: inline; }
+
+/* Actions */
+.action-list { display: flex; flex-direction: column; gap: var(--s2); }
+.action-list .btn { width: 100%; }
+.action-hint { margin: var(--s3) 0 0; padding: var(--s2) 10px; color: var(--ink-2); background: var(--canvas); border-radius: var(--radius-sm); }
+.action-list + .action-hint { margin-top: var(--s3); }
+
+/* Timeline rows: chip left, relative time right. */
+.timeline li { gap: 4px; }
+.tl-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.tl-row time { font-size: var(--fs-small); color: var(--ink-3); white-space: nowrap; }
+
+/* Technician / assignment card (admin only) */
+.assign-current { margin: 0 0 var(--s3); }
+.assign-block { display: flex; flex-direction: column; gap: var(--s2); }
+.assign-block > .btn { align-self: flex-start; }
+.suggest-card {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
+  padding: 10px var(--s3); background: var(--canvas); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.suggest-card small { display: block; font-size: var(--fs-small); }
+.assign-manual { margin: var(--s4) 0 0; padding-top: var(--s3); border-top: 1px solid var(--line); }
+.assign-row { display: flex; gap: var(--s2); }
+.assign-row select { flex: 1; min-width: 0; }
+.assign-message .note { margin-bottom: 0; }
+
+@media (max-width: 1180px) {
+  .order-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .order-pair { grid-template-columns: 1fr; }
+}
 
 /* Tablet (sidebar stays; the table scrolls sideways inside .table-wrap if it must). */
 @media (max-width: 1180px) {
