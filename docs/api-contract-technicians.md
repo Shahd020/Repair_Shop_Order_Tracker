@@ -373,3 +373,33 @@ The service retrieves technician profiles from PostgreSQL and performance record
 - `401`: Missing or invalid JWT.
 - `403`: User is not an admin.
 - `500`: Unexpected server
+
+
+### 4.8 Trigger Technician Performance Recalculation
+
+**POST `/api/technicians/performance/recalculations`**
+
+- **Who:** Admin only.
+- **Authentication:** Required.
+- **Request:** No body. An empty JSON object `{}` is also accepted. Any body containing fields is rejected with `400 Bad Request`.
+
+The endpoint asynchronously invokes the `repair-shop-stats-calculator` Lambda function to recalculate technician performance statistics.
+
+The Lambda function name is configured using the `STATS_FUNCTION_NAME` environment variable. Its default value is `repair-shop-stats-calculator`.
+
+**Success: 202 Accepted**
+
+```json
+{
+  "status": "started",
+  "requestedAt": "2026-11-28T10:30:00.000Z"
+}
+```
+
+`requestedAt` contains the ISO 8601 timestamp when the recalculation request was accepted.
+
+**Errors:**
+- `400`: Request body contains fields or is invalid.
+- `401`: Missing or invalid JWT.
+- `403`: User is not an admin.
+- `503`: Stats recalculation service is unavailable or Lambda invocation failed.

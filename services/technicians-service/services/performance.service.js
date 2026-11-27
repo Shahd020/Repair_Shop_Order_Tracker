@@ -1,3 +1,9 @@
+const { InvokeCommand } = require('@aws-sdk/client-lambda');
+const {
+  lambdaClient,
+  statsFunctionName
+} = require('../config/lambda');
+
 
 const db = require('../../shared/db');
 const { docClient, statsTable } = require('../config/dynamodb');
@@ -93,7 +99,19 @@ async function getTechnicianPerformance(technicianId) {
   };
 }
 
+// Trigger technician statistics recalculation asynchronously.
+async function startStatsRecalculation() {
+  await lambdaClient.send(
+    new InvokeCommand({
+      FunctionName: statsFunctionName,
+      InvocationType: 'Event'
+    })
+  );
+}
+
+// Export all performance service functions.
 module.exports = {
   getAllTechnicianPerformance,
-  getTechnicianPerformance
+  getTechnicianPerformance,
+  startStatsRecalculation
 };

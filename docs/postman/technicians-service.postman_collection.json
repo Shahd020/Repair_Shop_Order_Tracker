@@ -2739,6 +2739,124 @@
           }
         }
       ]
+    },
+    {
+      "name": "9 Performance Recalculation ? POST /api/technicians/performance/recalculations",
+      "description": "Admin-only asynchronous request to recalculate technician performance statistics.",
+      "item": [
+        {
+          "name": "9a Recalculate as admin (202)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 202\", () => pm.response.to.have.status(202));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"status is started\", () => pm.expect(r.status).to.eql(\"started\"));",
+                  "pm.test(\"requestedAt is a valid ISO timestamp\", () => pm.expect(Number.isNaN(Date.parse(r.requestedAt))).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/performance/recalculations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "performance",
+                "recalculations"
+              ]
+            }
+          }
+        },
+        {
+          "name": "9b Recalculate as technician (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "const e = pm.response.json().error;",
+                  "pm.test(\"shared error format\", () => { pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code is correct\", () => pm.expect(e.code).to.eql(\"FORBIDDEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/performance/recalculations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "performance",
+                "recalculations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{techToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "9c Recalculate without token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "const e = pm.response.json().error;",
+                  "pm.test(\"shared error format\", () => { pm.expect(e).to.be.an(\"object\"); pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });",
+                  "pm.test(\"error code is correct\", () => pm.expect(e.code).to.eql(\"UNAUTHORIZED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/technicians/performance/recalculations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "technicians",
+                "performance",
+                "recalculations"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
     }
   ]
 }

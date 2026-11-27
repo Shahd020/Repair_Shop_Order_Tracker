@@ -33,6 +33,14 @@ router.get(
   asyncHandler(performanceController.getAll)
 );
 
+// Admin: trigger technician performance recalculation.
+router.post(
+  '/performance/recalculations',
+  requireAuth,
+  requireRole('admin'),
+  asyncHandler(performanceController.startRecalculation)
+);
+
 // Admin or technician: view individual performance.
 router.get(
   '/:id/performance',
@@ -58,3 +66,5 @@ router.get(
 );
 
 module.exports = router;
+
+

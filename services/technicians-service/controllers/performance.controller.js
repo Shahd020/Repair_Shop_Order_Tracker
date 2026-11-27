@@ -1,7 +1,6 @@
-﻿
 const v = require('../../shared/validate');
 const db = require('../../shared/db');
-const { forbidden } = require('../../shared/errors');
+const { forbidden, badRequest } = require('../../shared/errors');
 const performanceService = require('../services/performance.service');
 
 // Admin: retrieve performance for all technicians.
@@ -20,11 +19,10 @@ async function getOne(req, res) {
     { label: 'Technician ID' }
   );
 
-if (!['admin', 'technician'].includes(req.user.role)) {
-  throw forbidden('You are not allowed to view technician performance.');
-}
+  if (!['admin', 'technician'].includes(req.user.role)) {
+    throw forbidden('You are not allowed to view technician performance.');
+  }
 
-  // Technicians can only access their own performance.
   if (req.user.role === 'technician') {
     const technician = await db.queryOne(
       `SELECT id
@@ -44,7 +42,43 @@ if (!['admin', 'technician'].includes(req.user.role)) {
   res.status(200).json({ performance });
 }
 
+// Admin: start technician statistics recalculation.
+async function startRecalculation(req, res) {
+  const body = req.body;
+
+  if (
+    body !== undefined &&
+    (
+      body === null ||
+      typeof body !== 'object' ||
+      Array.isArray(body) ||
+      Object.keys(body).length > 0
+    )
+  ) {
+    throw badRequest('This endpoint does not accept a request body.');
+  }
+
+  try {
+    await performanceService.startStatsRecalculation();
+  } catch (error) {
+    console.error('Stats recalculation invocation failed:', error.message);
+
+    return res.status(503).json({
+      error: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Stats recalculation is not available right now.'
+      }
+    });
+  }
+
+  return res.status(202).json({
+    status: 'started',
+    requestedAt: new Date().toISOString()
+  });
+}
+
 module.exports = {
   getAll,
-  getOne
+  getOne,
+  startRecalculation
 };

@@ -4,7 +4,8 @@ import {
   el,
   emptyState,
   showApiError,
-  skeletonBlock
+  skeletonBlock,
+  toast
 } from './ui.js';
 
 const user = initStaffPage({
@@ -15,24 +16,25 @@ const user = initStaffPage({
 const content = document.getElementById('performance-content');
 const tableBody = document.getElementById('performance-table-body');
 const message = document.getElementById('page-message');
+const recalculateButton = document.getElementById('recalculate-button');
 
 function formatNumber(value, decimals = 0) {
-  if (value === null || value === undefined) return 'â€”';
+  if (value === null || value === undefined) return '—';
 
   const number = Number(value);
 
-  if (!Number.isFinite(number)) return 'â€”';
+  if (!Number.isFinite(number)) return '—';
 
   return number.toFixed(decimals);
 }
 
 function formatHours(value) {
-  if (value === null || value === undefined) return 'â€”';
+  if (value === null || value === undefined) return '—';
   return `${formatNumber(value, 1)} hrs`;
 }
 
 function formatPercentage(value) {
-  if (value === null || value === undefined) return 'â€”';
+  if (value === null || value === undefined) return '—';
   return `${formatNumber(value, 1)}%`;
 }
 
@@ -110,21 +112,21 @@ function renderTable(performances) {
           {},
           technician.name || `Technician #${technician.id}`
         ),
-        el('td', {}, technician.specialization || 'â€”'),
+        el('td', {}, technician.specialization || '—'),
         el('td', { className: 'r num' },
-          stats ? formatNumber(stats.activeJobs) : 'â€”'
+          stats ? formatNumber(stats.activeJobs) : '—'
         ),
         el('td', { className: 'r num' },
-          stats ? formatNumber(stats.completedOrders) : 'â€”'
+          stats ? formatNumber(stats.completedOrders) : '—'
         ),
         el('td', { className: 'r num' },
-          stats ? formatHours(stats.averageTurnaroundHours) : 'â€”'
+          stats ? formatHours(stats.averageTurnaroundHours) : '—'
         ),
         el('td', { className: 'r num' },
-          stats ? formatPercentage(stats.onTimeRate) : 'â€”'
+          stats ? formatPercentage(stats.onTimeRate) : '—'
         ),
         el('td', { className: 'r num' },
-          stats ? formatRating(stats.averageRating) : 'â€”'
+          stats ? formatRating(stats.averageRating) : '—'
         )
       );
     })
@@ -142,8 +144,10 @@ async function loadPerformance() {
     renderOverview(performances);
     renderTable(performances);
 
-    if (performances.length > 0 &&
-        performances.every((technician) => !technician.stats)) {
+    if (
+      performances.length > 0 &&
+      performances.every((technician) => !technician.stats)
+    ) {
       message.replaceChildren(
         el('div', { className: 'note warn' },
           'Statistics have not been calculated yet. The performance worker is not active.'
@@ -161,6 +165,27 @@ async function loadPerformance() {
     });
   }
 }
+
+// Admin: request asynchronous technician statistics recalculation.
+async function handleRecalculation() {
+  recalculateButton.disabled = true;
+
+  try {
+    await api.post('/api/technicians/performance/recalculations');
+
+    toast('Recalculation started, refresh in a few seconds');
+
+    setTimeout(() => {
+      loadPerformance();
+    }, 3000);
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    recalculateButton.disabled = false;
+  }
+}
+
+recalculateButton.addEventListener('click', handleRecalculation);
 
 if (user) {
   loadPerformance();
