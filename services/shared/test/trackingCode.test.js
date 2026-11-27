@@ -1,7 +1,7 @@
 // Tests for trackingCode.js — run from the repo root with:  node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { generateTrackingCode, isValidTrackingCode, ALPHABET } = require('../services/trackingCode');
+const { generateTrackingCode, isValidTrackingCode, ALPHABET } = require('../trackingCode');
 
 test('format is RS- + 6 allowed characters', () => {
   for (let i = 0; i < 1000; i += 1) {

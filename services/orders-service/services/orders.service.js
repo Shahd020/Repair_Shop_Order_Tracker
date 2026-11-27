@@ -1,6 +1,6 @@
 // Service = business rules + database access for repair orders.
 const db = require('../../shared/db');
-const { generateTrackingCode } = require('./trackingCode');
+const { generateTrackingCode } = require('../../shared/trackingCode');
 const { CLOSED_STATUSES } = require('../../shared/statusRules');
 const { manualNextStatuses, whyNotManual } = require('./transitions');
 const { applyStatusChange } = require('../../shared/statusChange');

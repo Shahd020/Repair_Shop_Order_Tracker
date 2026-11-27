@@ -1,8 +1,8 @@
 const db = require('../../shared/db');
-const { isValidTrackingCode } = require('../../orders-service/services/trackingCode');
+const { isValidTrackingCode } = require('../../shared/trackingCode');
 const { applyStatusChange } = require('../../shared/statusChange');
 const { publishOrderEvent } = require('../../shared/events');
-const { badRequest, conflict } = require('../../shared/errors');
+const { conflict } = require('../../shared/errors');
 
 // Find a repair order using its tracking code and customer's last 4 phone digits.
 
@@ -98,7 +98,7 @@ async function decideTrackingQuote(code, phoneLast4, decision) {
 
   // The customer can only decide while the order awaits approval.
   if (order.status !== 'awaiting_approval') {
-    throw badRequest('This order is not awaiting quote approval.');
+    throw conflict('This order is not awaiting quote approval.', 'NOT_AWAITING_APPROVAL');
   }
 
   // Update the order status and quote in one transaction.
@@ -121,7 +121,7 @@ async function decideTrackingQuote(code, phoneLast4, decision) {
     );
 
     if (quote.rows.length === 0) {
-      throw badRequest('No pending quote was found for this order.');
+      throw conflict('No pending quote was found for this order.', 'QUOTE_NOT_PENDING');
     }
 
     return statusChange;
@@ -158,7 +158,7 @@ async function submitTrackingRating(code, phone, score, comment) {
 
   // Ratings are only allowed after the device is collected.
   if (order.status !== 'collected') {
-    throw badRequest('You can only rate an order after collection.');
+    throw conflict('You can only rate an order after collection.', 'NOT_COLLECTED');
   }
 
   // Save the rating.
@@ -174,7 +174,7 @@ try {
 } catch (error) {
   // PostgreSQL error 23505 means a duplicate value was inserted.
   if (error.code === '23505') {
-    throw conflict('This order has already been rated.');
+    throw conflict('This order has already been rated.', 'ALREADY_RATED');
   }
 
   throw error;

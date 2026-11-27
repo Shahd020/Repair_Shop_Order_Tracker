@@ -1,4 +1,4 @@
-// Tracking codes: "RS-" + 6 characters customers can read without mistakes.
+// Tracking codes (shared by orders-service and portal-service): "RS-" + 6 characters customers can read without mistakes.
 // 0/O and 1/I are left out because they look alike on a receipt.
 const crypto = require('node:crypto');
 
