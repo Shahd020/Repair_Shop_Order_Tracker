@@ -64,8 +64,39 @@ bash infra/check.sh             # PASS/FAIL for every resource — must be all P
   - `send-notification` — SQS receive/delete `notification-queue`, SES SendEmail, read secret, Logs
   - `pickup-reminders` — SNS publish (or SES SendEmail), read secret, Logs
   - `stats-calculator` — DynamoDB `technician-stats` (PutItem), read secret, Logs
-- [ ] **EventBridge Scheduler:** `pickup-reminders` daily **09:00**; `stats-calculator` nightly **01:00**.
+- [x] **EventBridge Scheduler:** `pickup-reminders` daily **09:00**; `stats-calculator` nightly **01:00** — scripted in `06-lambdas.sh`, created as soon as the workers are deployed.
 - [ ] **EventBridge audit rule** → CloudWatch Logs log group for important order events.
-- [ ] **Event source mapping:** SQS `notification-queue` → Lambda `send-notification`
+- [x] **Event source mapping:** SQS `notification-queue` → Lambda `send-notification` — scripted in `06-lambdas.sh`
   (the DLQ catches messages after 3 failed attempts).
-- [ ] Lambda deployment scripts (zip + `create-function` / `update-function-code`) and API Gateway routes.
+- [x] Lambda deployment scripts (zip + `create-function` / `update-function-code`) and API Gateway routes — `06-lambdas.sh`, `07-api-gateway.sh`.
+
+## Lambdas + API Gateway (06, 07)
+
+```bash
+bash infra/06-lambdas.sh                              # all Lambdas + worker wiring (first time ~5–10 min)
+bash infra/06-lambdas.sh --only repair-shop-orders    # redeploy ONE Lambda after a code change (~3 min)
+bash infra/06-lambdas.sh --wiring-only                # only SQS trigger + daily schedules
+bash infra/07-api-gateway.sh                          # HTTP API repair-shop-api, routes, invoke URL
+bash infra/check.sh                                   # now also checks the Lambdas + API (GET → 401)
+bash infra/smoke-api.sh                               # requests through the API (login rows need SEED_PASSWORD)
+```
+
+- **Lambdas:** `repair-shop-orders`, `repair-shop-portal`, `repair-shop-technicians` (Node 20, 512 MB, 30 s).
+  Handler is `<service-folder>/lambda.handler` (e.g. `orders-service/lambda.handler`): the zip keeps
+  the folder next to `shared/`, so `require('../shared/...')` works unchanged.
+- **Workers** (`repair-shop-send-notification`, `-stats-calculator`, `-pickup-reminders`) are deployed
+  only when `workers/<name>/index.js` exports a handler; otherwise `SKIPPED (not built yet)`.
+  Then: SQS `notification-queue` → send-notification (batch 10, `ReportBatchItemFailures`), and
+  EventBridge Scheduler (Africa/Cairo) stats-calculator 01:00, pickup-reminders 09:00.
+- **IAM:** role `<function>-role` per Lambda. Policy from `infra/iam/<function>.json` if it exists,
+  otherwise a built-in minimal policy (a WARNING is printed).
+- **Config:** Lambdas only get `SECRETS_ID=repair-shop/config`, `AWS_ENDPOINT_URL`, `NODE_ENV`.
+  `lambda.js` calls `shared/secrets.js` `loadConfig()` (once per container) **before** loading the app.
+- **API URL:** `07-api-gateway.sh` tries the URL styles and saves the working one to `infra/.api-url`
+  (git-ignored). Floci 2.5.0: `http://localhost:4566/restapis/<apiId>/$default/_user_request_`
+  (the host style `http://<apiId>.execute-api.localhost.floci.io:4566` works too).
+  No API Gateway CORS: preflights reach Express (`shared/cors.js`).
+- **Frontend through the API:** set `API_BASE_URL` in `frontend/js/config.js` to that URL (or the tunnel URL).
+
+### After changing service code
+`bash infra/06-lambdas.sh --only repair-shop-<orders|portal|technicians>` — routes and the API URL stay the same.

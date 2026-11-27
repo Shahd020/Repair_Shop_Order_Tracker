@@ -588,3 +588,31 @@ approves…"; RS-BV84RN (warranty) → diagnosing → quote 300 + 2 h → **labo
 showed the right from/to status and `changedBy: 1`. 6 new unit tests (quote maths, who may act).
 `QUOTE_EXISTS` can't be reached through the API (a quote always moves the order on), so it is
 covered by the code path + unique constraint, not a live test.
+
+## 2026-11-27 — Phase 3: Lambdas + API Gateway on Floci
+
+**Built:** `shared/secrets.js` (Secrets Manager → process.env, once per container), `lambda.js` for
+the 3 services (serverless-http), `infra/06-lambdas.sh` (zip + create/update, role per Lambda,
+`--only` / `--wiring-only`, SQS trigger + schedules for workers once they exist),
+`infra/07-api-gateway.sh` (HTTP API, 10 routes, payload 2.0, $default auto-deploy),
+`infra/smoke-api.sh`, new checks in `check.sh`, one-line API switch in `frontend/js/config.js`.
+
+**Results:** direct Lambda invokes 4/4 (401 ×3, tracking 404 via Neon + DynamoDB + Turnstile);
+through API Gateway: no-token 401, tracking 404, CORS preflight 200; `check.sh` 18/18.
+
+**Problems + fixes / Floci quirks**
+- **Handler path:** services `require('../shared/...')`, so the zip keeps `orders-service/` next to
+  `shared/` and the handler is `orders-service/lambda.handler` (not `lambda.handler`).
+- **Config before app:** portal reads `NOTIFICATION_QUEUE_URL` when its module loads, so `lambda.js`
+  requires `./app` only after `await loadConfig()`.
+- **AWS_REGION is reserved** in real Lambda env vars → not set (Lambda provides it); the secret's copy
+  is skipped because the key already exists.
+- **Slow packaging:** copying node_modules on Windows + Floci create took ~12 min; now zipped straight
+  from the repo with `tar.exe --exclude` → one service redeploys in ~3 min (`--only`).
+- **CLI timeout:** the first `create-function` timed out client-side and the retry said "already
+  exists" → `--cli-read-timeout 300`.
+- **Git Bash path conversion:** arguments like `/api/orders` became Windows paths → `MSYS_NO_PATHCONV=1`
+  in 07 (but NOT where curl writes to /tmp).
+- **Invoke URL:** found by testing: `http://localhost:4566/restapis/<id>/$default/_user_request_`;
+  the host style `<id>.execute-api.localhost.floci.io:4566` also works (failed once on a cold start).
+- Inside a Lambda Floci is `http://localhost.floci.io:4566`.

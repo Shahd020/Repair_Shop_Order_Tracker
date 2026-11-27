@@ -14,7 +14,8 @@ fi
 echo "Starting infrastructure setup..."
 
 # 04 needs the topic and queue from 03.
-for script in 01-s3.sh 02-dynamodb.sh 03-sns-sqs.sh 04-secrets.sh 05-ses.sh; do
+# 06 (Lambdas, ~5–10 min the first time) needs the secret from 04; 07 (API Gateway) needs the Lambdas.
+for script in 01-s3.sh 02-dynamodb.sh 03-sns-sqs.sh 04-secrets.sh 05-ses.sh 06-lambdas.sh 07-api-gateway.sh; do
     echo ""
     echo "== $script =="
     bash "$SCRIPT_DIR/$script"
