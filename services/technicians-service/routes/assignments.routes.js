@@ -8,10 +8,11 @@ const controller = require('../controllers/assignments.controller');
 
 const router = express.Router();
 
-// GET /api/assignments/suggestion?orderId=123
+// GET /api/assignments/suggestion?orderId=123 (admin only, like the assignment itself)
 router.get(
   '/suggestion',
   requireAuth,
+  requireRole('admin'),
   asyncHandler(controller.getSuggestion)
 );
 

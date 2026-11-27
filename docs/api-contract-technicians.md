@@ -23,7 +23,7 @@ No endpoints in this service are public.
 | Admin | Create and list technicians, update availability, view all performance, view technician jobs, assign technicians |
 | Technician | View their own jobs and individual performance |
 
-**Important implementation note:** The assignment suggestion route currently checks authentication but does not enforce the admin role. This must be corrected to match the intended permissions.
+**Note (2026-11-27):** the assignment suggestion route now requires the admin role, like the assignment itself.
 
 ## 3. Error response format
 
@@ -92,7 +92,7 @@ The `field` property is optional and is used for validation errors relating to a
 - `400`: Invalid or missing input.
 - `401`: Missing or invalid JWT.
 - `403`: User is not an admin.
-- `409`: Email already exists.
+- `409 CONFLICT`: Email already exists.
 - `415`: Request is not JSON.
 - `500`: Unexpected server error.
 
@@ -137,7 +137,7 @@ The password is hashed before it is stored and is never returned in the response
 
 **GET `/api/assignments/suggestion?orderId=123`**
 
-- **Who:** Intended for admin; currently any authenticated user can access it.
+- **Who:** Admin
 - **Authentication:** Required.
 - **Query parameter:** `orderId` â€” required positive ID.
 
@@ -179,6 +179,7 @@ GET /api/assignments/suggestion?orderId=123
 **Errors:**
 - `400`: Missing or invalid order ID.
 - `401`: Missing or invalid JWT.
+- `403`: User is not an admin.
 - `404`: Repair order not found.
 - `409 ORDER_ALREADY_ASSIGNED`: Order already has a technician.
 - `409 ORDER_CLOSED`: Repair order is closed.
@@ -233,7 +234,7 @@ GET /api/assignments/suggestion?orderId=123
 - `409 ORDER_CLOSED`: Order is closed.
 - `409 TECHNICIAN_SPECIALIZATION_MISMATCH`: Specialization does not match.
 - `409 TECHNICIAN_UNAVAILABLE`: Technician is unavailable.
-- `409 TECHNICIAN_AT_CAPACITY`: Technician has reached the job limit.
+- `409 AT_CAPACITY`: Technician has reached the job limit.
 - `415`: Request is not JSON.
 - `500`: Unexpected server error.
 

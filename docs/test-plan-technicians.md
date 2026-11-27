@@ -102,7 +102,7 @@ Use the actual IDs returned by your database or API. Do not assume the example I
 | TC-22 | Assign an eligible technician to an open order | `200 OK`; assignment returned |
 | TC-23 | Assign a technician with a different specialization | `409 TECHNICIAN_SPECIALIZATION_MISMATCH` |
 | TC-24 | Assign an unavailable technician | `409 TECHNICIAN_UNAVAILABLE` |
-| TC-25 | Assign a technician who has reached maximum capacity | `409 TECHNICIAN_AT_CAPACITY` |
+| TC-25 | Assign a technician who has reached maximum capacity | `409 AT_CAPACITY` |
 | TC-26 | Assign an already-assigned order | `409 ORDER_ALREADY_ASSIGNED` |
 | TC-27 | Assign a closed order | `409 ORDER_CLOSED` |
 | TC-28 | Use a nonexistent technician ID | `404 Not Found` |
@@ -220,7 +220,7 @@ Add additional rows as testing progresses.
 
 ## 9. Known limitations and pending work
 
-1. Restrict the assignment suggestion endpoint to admins.
+1. ~~Restrict the assignment suggestion endpoint to admins.~~ Done 2026-11-27 (technician token → 403).
 2. Implement the performance recalculation endpoint.
 3. Implement and test the Stats Calculator worker.
 4. Verify DynamoDB statistics fields against the final worker output.
