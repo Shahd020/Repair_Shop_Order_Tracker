@@ -15,3 +15,6 @@ Thumbs.db
 # without it, docs/postman/ (our exported collections) would be ignored too.
 /.postman/
 /postman/
+
+# API Gateway URL found by infra/07-api-gateway.sh (changes with every new Floci API)
+/infra/.api-url
