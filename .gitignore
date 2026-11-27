@@ -11,6 +11,7 @@ floci-data/
 .DS_Store
 Thumbs.db
 .vscode/settings.json
-# Postman workspace files (may hold tokens); export collections to docs/ instead
-.postman/
-postman/
+# Postman workspace files at the repo ROOT (may hold tokens). The leading "/" matters:
+# without it, docs/postman/ (our exported collections) would be ignored too.
+/.postman/
+/postman/
