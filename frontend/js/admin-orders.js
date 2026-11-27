@@ -119,8 +119,9 @@ function renderSummary(summary, shown) {
   const s = summary || {};
   $('sum-open').textContent = s.open ?? '–';
   $('sum-overdue').textContent = s.overdue ?? '–';
-  $('sum-total').textContent = s.total ?? '–';
-  $('sum-shown').textContent = shown;
+  $('sum-awaiting').textContent = s.awaitingApproval ?? '–';
+  $('sum-ready').textContent = s.readyForPickup ?? '–';
+  $('match-count').textContent = `${shown} matching${s.total !== undefined ? ` of ${s.total} orders` : ''}`;
   $('summary').classList.toggle('has-overdue', Number(s.overdue) > 0);
   doneLoading($('summary'));
   $('page-subtitle').textContent = `${s.open ?? 0} open · ${s.overdue ?? 0} overdue`;
