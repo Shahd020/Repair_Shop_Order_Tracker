@@ -20,15 +20,21 @@ const LOCAL_SERVICES = {
 };
 
 /**
- * Deployed: ONE address — the Cloudflare Tunnel URL in front of API Gateway on Floci.
- * A Quick Tunnel gets a NEW random URL every time it starts, so update this (no trailing slash)
- * and redeploy the frontend after each tunnel restart.
+ * THE ONE SWITCH between local and gateway (no trailing slash):
+ *   ''  → local mode: each service on its own port (table above). Default.
+ *   a URL → EVERY /api/* call goes to that one host, e.g.
+ *     the API Gateway on Floci (copy it from infra/.api-url):
+ *       'http://localhost:4566/restapis/<apiId>/$default/_user_request_'
+ *     or the Cloudflare Tunnel URL in front of it (deployed site):
+ *       'https://<random-words>.trycloudflare.com'
+ * A Quick Tunnel gets a NEW random URL every time it starts: update this line and redeploy.
  */
-export const DEPLOYED_API_URL = 'https://REPLACE-WITH-TUNNEL-URL.trycloudflare.com';
+export const API_BASE_URL = '';
 
 /** Full URL for an API path, e.g. apiUrl('/api/orders?status=received'). */
 export function apiUrl(path) {
-  if (!IS_LOCAL) return DEPLOYED_API_URL + path;
+  if (API_BASE_URL) return API_BASE_URL + path;
+  if (!IS_LOCAL) throw new Error('config.js: set API_BASE_URL to the tunnel URL for the deployed site');
   const prefix = Object.keys(LOCAL_SERVICES).find((p) => path === p || path.startsWith(`${p}/`) || path.startsWith(`${p}?`));
   if (!prefix) throw new Error(`config.js: no local service for ${path}`);
   return LOCAL_SERVICES[prefix] + path;

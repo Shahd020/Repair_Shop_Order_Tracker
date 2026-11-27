@@ -2568,7 +2568,7 @@
                 "exec": [
                   "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
                   "const p = pm.response.json().performance;",
-                  "pm.test(\"profile + stats\", () => { pm.expect(String(p.id)).to.eql(String(pm.collectionVariables.get(\"omarTechId\"))); pm.expect(p).to.have.property(\"stats\"); pm.expect(p.stats === null || typeof p.stats === \"object\").to.eql(true); });",
+                  "pm.test(\"profile + stats\", () => { const urlId = pm.request.url.path[pm.request.url.path.length - 2]; pm.expect(String(p.id)).to.eql(String(urlId)); pm.expect(p).to.have.property(\"stats\"); pm.expect(p.stats === null || typeof p.stats === \"object\").to.eql(true); });",
                   "pm.test(\"all keys are camelCase\", () => { const bad = []; const walk = (v, p) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, p + \"[\" + i + \"]\")); if (v && typeof v === \"object\") Object.keys(v).forEach((k) => { if (/_/.test(k)) bad.push(p + \".\" + k); if (![\"stats\"].includes(k)) walk(v[k], p + \".\" + k); }); }; walk(pm.response.json(), \"$\"); pm.expect(bad, bad.join(\", \")).to.eql([]); });"
                 ]
               }
