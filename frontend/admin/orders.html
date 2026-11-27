@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- PLACEHOLDER until Phase 2 (owner: Shahd, Service 1). The login page sends admins here. -->
+  <!-- Admin · Repair orders (owner: Shahd, Service 1). Script: /js/admin-orders.js -->
   <title>Repair orders · Repair Shop</title>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/components.css">
@@ -11,16 +11,180 @@
 </head>
 <body>
   <div class="app">
+    <!-- layout.js inserts the sidebar here -->
     <main class="main" id="main">
       <div class="topbar">
         <div>
           <h1>Repair orders</h1>
-          <p id="page-subtitle">Order list</p>
+          <p id="page-subtitle">Loading…</p>
         </div>
+        <button class="btn primary" type="button" id="new-order-btn" aria-haspopup="dialog">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          New order
+        </button>
       </div>
-      <div class="panel placeholder-panel" id="placeholder"></div>
+
+      <div id="page-message"></div> <!-- banner for errors that affect the whole page -->
+
+      <!-- Counts over ALL orders (GET /api/orders → summary), not just the filtered rows. -->
+      <section class="summary" id="summary" aria-label="Order summary" aria-busy="true">
+        <div class="summary-item"><span>Open</span><b class="mono" id="sum-open">–</b></div>
+        <div class="summary-item is-overdue"><span>Overdue</span><b class="mono" id="sum-overdue">–</b></div>
+        <div class="summary-item"><span>All orders</span><b class="mono" id="sum-total">–</b></div>
+        <div class="summary-item"><span>Matching filters</span><b class="mono" id="sum-shown">–</b></div>
+      </section>
+
+      <form class="filters" id="filters" role="search" aria-label="Filter orders">
+        <label class="search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/><path d="M20 20l-4-4"/></svg>
+          <span class="visually-hidden">Search orders</span>
+          <input type="search" name="search" id="f-search" maxlength="100" autocomplete="off"
+                 placeholder="Name, phone, tracking code, serial…">
+        </label>
+        <label class="visually-hidden" for="f-status">Status</label>
+        <select name="status" id="f-status">
+          <option value="">All statuses</option>
+          <option value="received">Received</option>
+          <option value="diagnosing">Diagnosing</option>
+          <option value="awaiting_approval">Awaiting approval</option>
+          <option value="in_repair">In repair</option>
+          <option value="ready_for_pickup">Ready for pickup</option>
+          <option value="collected">Collected</option>
+          <option value="returned_unrepaired">Returned unrepaired</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <label class="visually-hidden" for="f-priority">Priority</label>
+        <select name="priority" id="f-priority">
+          <option value="">All priorities</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+        <label class="toggle">
+          <input type="checkbox" name="overdue" id="f-overdue"><span class="track"></span>Overdue only
+        </label>
+        <button class="btn ghost sm" type="button" id="clear-filters" hidden>Clear filters</button>
+      </form>
+
+      <div class="table-wrap">
+        <table class="tbl orders-tbl" id="orders-table">
+          <caption class="visually-hidden">Repair orders, overdue first, then nearest due date</caption>
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Device</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Status</th>
+              <th scope="col">Technician</th>
+              <th scope="col">Due</th>
+              <th scope="col" class="col-created">Created</th>
+            </tr>
+          </thead>
+          <tbody id="orders-body"></tbody>
+        </table>
+      </div>
+      <p class="muted small list-note" id="list-note" hidden></p>
     </main>
   </div>
-  <script type="module" src="/admin/orders.js"></script>
+
+  <!-- New order form: native <dialog> + showModal() = focus stays inside, Esc closes. -->
+  <dialog class="dialog order-dialog" id="order-dialog" aria-labelledby="order-dialog-title">
+    <form id="order-form" method="dialog">
+      <div class="order-dialog-head">
+        <h2 id="order-dialog-title">New repair order</h2>
+        <button class="btn ghost sm" type="button" data-close aria-label="Close">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p>The customer is matched by phone number. A tracking code is created and emailed to them.</p>
+
+      <fieldset class="form-group">
+        <legend>Customer</legend>
+        <div class="form-grid">
+          <div class="field">
+            <label for="customerName">Full name <em>*</em></label>
+            <input id="customerName" name="customerName" required maxlength="100" autocomplete="off"
+                   data-min="2" data-error="Enter the customer's name (2–100 characters).">
+          </div>
+          <div class="field">
+            <label for="customerPhone">Phone <em>*</em></label>
+            <input id="customerPhone" name="customerPhone" required inputmode="tel" autocomplete="off" class="mono"
+                   data-error="Enter an Egyptian mobile number, e.g. 01012345678." aria-describedby="customerPhone-hint">
+            <small class="field-hint" id="customerPhone-hint">010, 011, 012 or 015 + 8 digits</small>
+          </div>
+          <div class="field span-2">
+            <label for="customerEmail">Email</label>
+            <input id="customerEmail" name="customerEmail" type="email" maxlength="254" autocomplete="off"
+                   data-error="Enter a valid email, e.g. name@example.com." aria-describedby="customerEmail-hint">
+            <small class="field-hint" id="customerEmail-hint">Optional. Status updates are sent here.</small>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-group">
+        <legend>Device</legend>
+        <div class="form-grid">
+          <div class="field">
+            <label for="deviceType">Type <em>*</em></label>
+            <select id="deviceType" name="deviceType" required>
+              <option value="">Choose…</option>
+              <option value="phone">Phone</option>
+              <option value="laptop">Laptop</option>
+              <option value="tablet">Tablet</option>
+              <option value="console">Console</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="deviceModel">Brand and model <em>*</em></label>
+            <input id="deviceModel" name="deviceModel" required maxlength="100" autocomplete="off"
+                   placeholder="e.g. iPhone 13" data-error="Enter the brand and model (up to 100 characters).">
+          </div>
+          <div class="field span-2">
+            <label for="serialNumber">Serial number <em>*</em></label>
+            <input id="serialNumber" name="serialNumber" required maxlength="40" autocomplete="off" class="mono"
+                   autocapitalize="characters" spellcheck="false" pattern="\s*[A-Za-z0-9\-]{4,40}\s*"
+                   data-error="Use 4–40 letters, digits or dashes." aria-describedby="serialNumber-hint">
+            <small class="field-hint" id="serialNumber-hint">We check it for warranty repairs.</small>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-group">
+        <legend>Repair</legend>
+        <div class="field">
+          <label for="issueDescription">Problem description <em>*</em></label>
+          <textarea id="issueDescription" name="issueDescription" required maxlength="1000" rows="3"
+                    data-min="5" data-error="Describe the problem (5–1000 characters)."></textarea>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="priority">Priority <em>*</em></label>
+            <select id="priority" name="priority" required aria-describedby="priority-hint">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <small class="field-hint" id="priority-hint">Due in 2 / 4 / 7 days.</small>
+          </div>
+          <div class="field">
+            <label for="initialEstimate">Initial estimate (EGP) <em>*</em></label>
+            <input id="initialEstimate" name="initialEstimate" type="number" required min="0" max="1000000" step="0.01"
+                   inputmode="decimal" class="mono" data-error="Estimate must be 0 or more, with at most 2 decimals."
+                   aria-describedby="initialEstimate-hint">
+            <small class="field-hint" id="initialEstimate-hint">The quote is compared against this.</small>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="btn-row end">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit" id="order-submit">Create order</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- No inline <script>: the CSP only allows script files from our own site. -->
+  <script type="module" src="/js/admin-orders.js"></script>
 </body>
 </html>

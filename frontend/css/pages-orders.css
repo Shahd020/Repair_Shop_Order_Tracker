@@ -25,5 +25,68 @@
 #login-message:not(:empty) { margin-bottom: var(--s4); }
 .login .btn.block { margin-top: var(--s2); }
 
-/* ---------- Placeholder screens (until Phase 2) ---------- */
-.placeholder-panel { padding: 0; }
+/* ---------- Admin · Repair orders (admin/orders.html) ---------- */
+
+/* Summary strip: one bordered row of counts — denser than the Performance stat tiles. */
+.summary {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  margin-bottom: var(--s4);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.summary-item { display: flex; flex-direction: column; gap: 2px; padding: var(--s3) var(--s4); }
+.summary-item + .summary-item { border-left: 1px solid var(--line); }
+.summary-item span { font-size: var(--fs-small); font-weight: 500; color: var(--ink-2); }
+.summary-item b { font-size: var(--fs-h2); font-weight: 500; letter-spacing: -.01em; }
+.summary.has-overdue .is-overdue b { color: var(--danger); }
+.summary[aria-busy="true"] b { color: var(--ink-3); }
+
+/* Filters: search grows to fill the row, then wraps on tablets. */
+.filters .search { flex: 0 1 320px; min-width: 220px; }
+.filters .toggle { margin-left: var(--s1); }
+
+/* Table */
+.orders-tbl td { font-size: var(--fs-body); }
+.orders-tbl .row-link { color: var(--ink); font-weight: 500; text-decoration: none; }
+.orders-tbl .row-link:hover, .orders-tbl .row-link:focus-visible { text-decoration: underline; }
+.orders-tbl .row-link:focus-visible { border-radius: 2px; }
+/* Row whose link has keyboard focus looks hovered, so the focus position is easy to see. */
+.orders-tbl tbody tr:focus-within td { background: var(--table-head); }
+.orders-tbl .device { max-width: 260px; }
+.orders-tbl .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orders-tbl .due, .orders-tbl .nowrap { white-space: nowrap; }
+.orders-tbl .due.is-late { color: var(--danger); font-weight: 500; }
+.orders-tbl .due.is-late small { color: var(--danger); }
+.orders-tbl td .empty { padding: var(--s4) var(--s2); }
+.list-note { margin: var(--s2) 0 0; }
+
+/* New order dialog: wider than the confirm dialog, sections as fieldsets. */
+.dialog.order-dialog { width: min(640px, calc(100vw - 2 * var(--s4))); max-height: calc(100vh - 2 * var(--s5)); }
+.order-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+.order-dialog-head h2 { margin: 0; font-size: var(--fs-h2); }
+.order-dialog-head .btn { padding: 0 6px; }
+.order-dialog p { margin: var(--s1) 0 var(--s4); font-size: var(--fs-meta); }
+.form-group { margin: 0 0 var(--s3); padding: 0; border: 0; }
+.form-group + .form-group { padding-top: var(--s3); border-top: 1px solid var(--line); }
+.form-group legend {
+  padding: 0; margin-bottom: var(--s2);
+  font-size: 12px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2);
+}
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s4); }
+.form-grid .span-2 { grid-column: 1 / -1; }
+.order-dialog .btn-row { margin-top: var(--s2); }
+
+/* Tablet (sidebar stays; the table scrolls sideways inside .table-wrap if it must). */
+@media (max-width: 1180px) {
+  .orders-tbl .col-created { display: none; }
+  .orders-tbl .device { max-width: 200px; }
+}
+@media (max-width: 1023px) {
+  .main { padding: var(--s4); }
+  .summary { grid-template-columns: repeat(2, 1fr); }
+  .summary-item:nth-child(3) { border-left: none; }
+  .summary-item:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .filters .search { flex: 1 1 100%; }
+}
+@media (max-width: 600px) {
+  .form-grid { grid-template-columns: 1fr; }
+}
