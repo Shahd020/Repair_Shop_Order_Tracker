@@ -1,0 +1,59 @@
+
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadDevicePhotos",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject"
+      ],
+      "Resource": "arn:aws:s3:::device-photos/*"
+    },
+    {
+      "Sid": "UpdateRateLimits",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:UpdateItem"
+      ],
+      "Resource": "arn:aws:dynamodb:us-east-1:000000000000:table/rate-limits"
+    },
+    {
+      "Sid": "RequeueFailedNotifications",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:SendMessage"
+      ],
+      "Resource": "arn:aws:sqs:us-east-1:000000000000:notification-queue"
+    },
+    {
+      "Sid": "PublishOrderEvents",
+      "Effect": "Allow",
+      "Action": [
+        "sns:Publish"
+      ],
+      "Resource": "arn:aws:sns:us-east-1:000000000000:order-events"
+    },
+    {
+      "Sid": "ReadRepairShopConfiguration",
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:GetSecretValue"
+      ],
+      "Resource": "arn:aws:secretsmanager:us-east-1:000000000000:secret:repair-shop/config*"
+    },
+    {
+      "Sid": "WriteCloudWatchLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-1:000000000000:log-group:/aws/lambda/*",
+        "arn:aws:logs:us-east-1:000000000000:log-group:/aws/lambda/*:*"
+      ]
+    }
+  ]
+}
