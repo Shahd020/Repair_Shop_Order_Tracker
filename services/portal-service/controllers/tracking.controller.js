@@ -77,11 +77,12 @@ async function getTracking(req, res) {
     quote: quote
       ? {
           diagnosis: quote.diagnosis,
-          partsCost: quote.parts_cost,
-          labourHours: quote.labour_hours,
-          labourRate: quote.labour_rate,
-          tax: quote.tax,
-          total: quote.total,
+          // NUMERIC columns arrive as text from Postgres → send them as numbers.
+          partsCost: Number(quote.parts_cost),
+          labourHours: Number(quote.labour_hours),
+          labourRate: Number(quote.labour_rate),
+          tax: Number(quote.tax),
+          total: Number(quote.total),
           exceedsEstimate: quote.exceeds_estimate,
           decision: quote.decision,
           decidedAt: quote.decided_at,
