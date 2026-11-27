@@ -541,3 +541,50 @@ Floci + infra steps, installs, the 3 services + frontend with ports, seed logins
 privately" for the password), how to get a token (Postman + Git Bash), tests. `.env.example` now has
 the local test values (SNS topic ARN, `NOTIFICATION_QUEUE_URL`, SES sender, Cloudflare's public
 Turnstile TEST secret) — only `DATABASE_URL` and `JWT_SECRET` stay empty.
+
+---
+
+## 2026-11-27 — Phase 1, endpoints 5 + 6 (branch `feature/orders-status-quote`)
+
+### `PATCH /api/orders/:id/status` (endpoint 5)
+One transaction: `lockOrder()` (`SELECT … FOR UPDATE OF o` — with a LEFT JOIN only the order row
+can be locked) → who may act → button rule (`transitions.js`) → `applyStatusChange({ client })`
+(statusRules check, update, `status_history`) → COMMIT → `publishOrderEvent()` → return the fresh
+order detail + `eventPublished`.
+- **Decisions (made to keep moving; one line each to change):** a technician may only change orders
+  **assigned to them** (403); **only admins cancel** (403). A legal move that isn't a button gets a
+  400 `INVALID_TRANSITION` that explains where it happens ("Create a quote…", "The customer
+  approves…").
+
+### `POST /api/orders/:id/quote` (endpoint 6)
+Same lock + who-may-act; only `diagnosing` (else 409 `QUOTE_NOT_ALLOWED`) and no quote yet (else
+409 `QUOTE_EXISTS`, also guaranteed by the unique `quotes.order_id`). Insert the quote AND move
+`diagnosing → awaiting_approval` in the SAME transaction, then publish the event.
+- **`quoteMath.js`** (pure, unit-tested): `labour = hours × 150` (**0 for warranty**), VAT 14%,
+  calculated in **piastres** (whole numbers) so `0.1 + 0.2`-style float errors can't reach money.
+  Rate and VAT come from config (`LABOUR_RATE`, `VAT_RATE`, defaults 150 / 0.14) as the spec asks.
+- **Decision:** admins may create quotes too (spec says technician) — otherwise an unassigned
+  warranty order could never be quoted.
+- The client can't send its own `total` (unknown field → 400): the server calculates every number.
+
+### Postman collection — `docs/postman/orders-service.postman_collection.json`
+35 requests in 6 folders, each with automatic `pm.test` checks; login scripts save `{{token}}`
+(admin) and `{{techToken}}` (Karim) as collection variables; `{{password}}` is empty in the file.
+2a creates a fresh warranty order and saves `{{newOrderId}}`, which 4b/5a/6c use → those pass on
+every run. Only 5f (RS-P2VW6D) and 6a (RS-W5G8DT) change seed orders.
+- **Problem solved:** `.gitignore` had `postman/`, which matches ANY folder named postman —
+  including `docs/postman/`, so the collection would never have been committed. Fixed by anchoring
+  to the repo root: `/postman/` and `/.postman/`.
+
+### Tested (curl, live Neon + Floci)
+Errors (no data changed): no token 401; order 9999 404; status "fixed" / extra field / not JSON
+→ 400/400/415; skip a step 400; diagnosing → awaiting 400 "Create a quote…"; Ahmed on Karim's order
+403; Karim cancels 403; Karim quotes Omar's order 403; quote on in_repair 409; parts −5, labour
+2.555 h, diagnosis "x", sneaky `total` → 400 with `field`.
+Success on my own test orders only: RS-YG3EVA received → diagnosing (200) → quote 450 + 1.5 h →
+**769.50**, exceeds 500 by 269.50 (201) → quote again 409 → staff approval 400 "The customer
+approves…"; RS-BV84RN (warranty) → diagnosing → quote 300 + 2 h → **labour 0, total 342** (201).
+`notification-queue` went 0 → 4 messages; each parsed with `JSON.parse(JSON.parse(body).Message)`
+showed the right from/to status and `changedBy: 1`. 6 new unit tests (quote maths, who may act).
+`QUOTE_EXISTS` can't be reached through the API (a quote always moves the order on), so it is
+covered by the code path + unique constraint, not a live test.

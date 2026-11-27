@@ -2,7 +2,11 @@
 const db = require('../../shared/db');
 const { generateTrackingCode } = require('./trackingCode');
 const { CLOSED_STATUSES } = require('../../shared/statusRules');
-const { manualNextStatuses } = require('./transitions');
+const { manualNextStatuses, whyNotManual } = require('./transitions');
+const { applyStatusChange } = require('../../shared/statusChange');
+const { publishOrderEvent } = require('../../shared/events');
+const { AppError, notFound, forbidden, conflict, invalidTransition } = require('../../shared/errors');
+const { computeQuote } = require('./quoteMath');
 
 // Due date = created + this many days (project spec).
 const PRIORITY_DAYS = { High: 2, Medium: 4, Low: 7 };
@@ -280,7 +284,117 @@ async function getOrderDetail(id) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// SHARED BY STATUS CHANGE + QUOTE: lock the order and check who may act on it
+// ---------------------------------------------------------------------------
+
+/**
+ * Read the order and LOCK its row until the transaction ends (a second request for the
+ * same order waits). "FOR UPDATE OF o": with a LEFT JOIN only the order row can be locked.
+ */
+async function lockOrder(client, orderId) {
+  const { rows } = await client.query(
+    `SELECT o.id, o.status, o.technician_id, o.is_warranty, o.initial_estimate,
+            t.user_id AS technician_user_id
+       FROM repair_orders o
+       LEFT JOIN technicians t ON t.id = o.technician_id
+      WHERE o.id = $1
+        FOR UPDATE OF o`,
+    [orderId],
+  );
+  if (rows.length === 0) throw notFound('Order not found.');
+  return rows[0];
+}
+
+/** Admins may act on any order; a technician only on orders assigned to them. */
+function assertMayActOn(order, user) {
+  if (user.role === 'admin') return;
+  if (order.technician_user_id !== user.id) {
+    throw forbidden('You can only update orders assigned to you.');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CHANGE STATUS (PATCH /api/orders/:id/status)
+// ---------------------------------------------------------------------------
+
+/**
+ * Move an order to `toStatus` with a status button.
+ * Only the moves in transitions.js (statusRules minus quote/customer moves) are allowed.
+ * Returns the updated order detail + whether the event was published.
+ */
+async function changeStatus(orderId, toStatus, user) {
+  const change = await db.withTransaction(async (client) => {
+    const order = await lockOrder(client, orderId);       // 404
+    assertMayActOn(order, user);                           // 403
+    if (toStatus === 'cancelled' && user.role !== 'admin') {
+      throw forbidden('Only an admin can cancel an order.');
+    }
+    if (!manualNextStatuses(order.status).includes(toStatus)) {
+      // A legal move that happens elsewhere gets an explanation; anything else the standard message.
+      const reason = whyNotManual(order.status, toStatus);
+      if (reason) throw new AppError(400, 'INVALID_TRANSITION', reason);
+      throw invalidTransition(order.status, toStatus);
+    }
+    // Same transaction: statusRules check again, update, status_history row.
+    return applyStatusChange({ orderId, toStatus, changedBy: user.id, client });
+  });
+
+  // AFTER the commit (never fails the request — see docs/events.md).
+  const event = await publishOrderEvent(change);
+  const detail = await getOrderDetail(orderId);
+  return { ...detail, eventPublished: event.published };
+}
+
+// ---------------------------------------------------------------------------
+// CREATE QUOTE (POST /api/orders/:id/quote)
+// ---------------------------------------------------------------------------
+
+/**
+ * Create the quote for an order in `diagnosing` and move it to `awaiting_approval` —
+ * quote + status change + history in ONE transaction, then publish the event.
+ * input = { diagnosis, partsCost, labourHours }
+ */
+async function createQuote(orderId, input, user) {
+  const change = await db.withTransaction(async (client) => {
+    const order = await lockOrder(client, orderId);        // 404
+    assertMayActOn(order, user);                            // 403
+    if (order.status !== 'diagnosing') {
+      throw conflict(
+        `A quote can only be created while the order is being diagnosed (it is "${order.status}").`,
+        'QUOTE_NOT_ALLOWED',
+      );
+    }
+    const existing = await client.query('SELECT 1 FROM quotes WHERE order_id = $1', [orderId]);
+    if (existing.rows.length > 0) {
+      throw conflict('This order already has a quote.', 'QUOTE_EXISTS');
+    }
+
+    const q = computeQuote({
+      partsCost: input.partsCost,
+      labourHours: input.labourHours,
+      isWarranty: order.is_warranty,                         // warranty → labour free
+      initialEstimate: Number(order.initial_estimate),
+    });
+
+    await client.query(
+      `INSERT INTO quotes (order_id, diagnosis, parts_cost, labour_hours, labour_rate,
+                           tax, total, exceeds_estimate, decision)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')`,
+      [orderId, input.diagnosis, q.partsCost, q.labourHours, q.labourRate, q.tax, q.total, q.exceedsEstimate],
+    );
+
+    // Same transaction: diagnosing → awaiting_approval (+ status_history).
+    return applyStatusChange({ orderId, toStatus: 'awaiting_approval', changedBy: user.id, client });
+  });
+
+  const event = await publishOrderEvent(change); // send-notification emails "Your quote is ready"
+  const detail = await getOrderDetail(orderId);
+  return { ...detail, eventPublished: event.published };
+}
+
 module.exports = {
-  createOrder, listOrders, getOrderDetail, buildListFilters, escapeLike, toOrder, toQuote,
+  createOrder, listOrders, getOrderDetail, changeStatus, createQuote,
+  buildListFilters, escapeLike, toOrder, toQuote, assertMayActOn,
   PRIORITY_DAYS, WARRANTY_DAYS,
 };
