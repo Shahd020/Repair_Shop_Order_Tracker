@@ -192,7 +192,7 @@ function buildListFilters({ status, priority, overdue, search } = {}) {
 
 /**
  * List orders matching the filters, plus a summary of ALL orders (for the top bar
- * "23 open · 3 overdue" and the sidebar count, which must not change with the filters).
+ * "23 open · 3 overdue", the 4 summary boxes and the sidebar count — they must not change with the filters).
  * Sorted like the style guide table: open orders first, overdue at the top, then nearest due date.
  */
 async function listOrders(filters) {
@@ -210,7 +210,9 @@ async function listOrders(filters) {
   const summarySql = `
     SELECT count(*)::int AS total,
            count(*) FILTER (WHERE NOT (o.status = ANY($1)))::int AS open,
-           count(*) FILTER (WHERE ${OVERDUE_SQL})::int AS overdue
+           count(*) FILTER (WHERE ${OVERDUE_SQL})::int AS overdue,
+           count(*) FILTER (WHERE o.status = 'awaiting_approval')::int AS "awaitingApproval",
+           count(*) FILTER (WHERE o.status = 'ready_for_pickup')::int AS "readyForPickup"
       FROM repair_orders o`;
 
   // Both queries at the same time (two HTTPS requests to Neon in parallel).

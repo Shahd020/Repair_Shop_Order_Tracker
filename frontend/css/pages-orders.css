@@ -25,5 +25,135 @@
 #login-message:not(:empty) { margin-bottom: var(--s4); }
 .login .btn.block { margin-top: var(--s2); }
 
-/* ---------- Placeholder screens (until Phase 2) ---------- */
-.placeholder-panel { padding: 0; }
+/* ---------- Admin · Repair orders (admin/orders.html) ---------- */
+
+/* Summary strip: one bordered row of counts — denser than the Performance stat tiles. */
+.summary {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  margin-bottom: var(--s4);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.summary-item { display: flex; flex-direction: column; gap: 2px; padding: var(--s3) var(--s4); }
+.summary-item + .summary-item { border-left: 1px solid var(--line); }
+.summary-item span { font-size: var(--fs-small); font-weight: 500; color: var(--ink-2); }
+.summary-item b { font-size: var(--fs-h2); font-weight: 500; letter-spacing: -.01em; }
+.summary.has-overdue .is-overdue b { color: var(--danger); }
+.summary[aria-busy="true"] b { color: var(--ink-3); }
+
+/* Filters: search grows to fill the row, then wraps on tablets. */
+.filters .search { flex: 0 1 320px; min-width: 220px; }
+.filters .toggle { margin-left: var(--s1); }
+
+/* Table */
+.orders-tbl td { font-size: var(--fs-body); }
+.orders-tbl .row-link { color: var(--ink); font-weight: 500; text-decoration: none; }
+.orders-tbl .row-link:hover, .orders-tbl .row-link:focus-visible { text-decoration: underline; }
+.orders-tbl .row-link:focus-visible { border-radius: 2px; }
+/* Row whose link has keyboard focus looks hovered, so the focus position is easy to see. */
+.orders-tbl tbody tr:focus-within td { background: var(--table-head); }
+.orders-tbl .device { max-width: 260px; }
+.orders-tbl .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orders-tbl .due, .orders-tbl .nowrap { white-space: nowrap; }
+.orders-tbl .due.is-late { color: var(--danger); font-weight: 500; }
+.orders-tbl .due.is-late small { color: var(--danger); }
+.orders-tbl td .empty { padding: var(--s4) var(--s2); }
+.list-note { margin: var(--s2) 0 0; }
+.match-count { margin: 0 0 var(--s2); min-height: 1.5em; }
+
+/* New order dialog: wider than the confirm dialog, sections as fieldsets. */
+.dialog.order-dialog { width: min(640px, calc(100vw - 2 * var(--s4))); max-height: calc(100vh - 2 * var(--s5)); }
+.order-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+.order-dialog-head h2 { margin: 0; font-size: var(--fs-h2); }
+.order-dialog-head .btn { padding: 0 6px; }
+.order-dialog p { margin: var(--s1) 0 var(--s4); font-size: var(--fs-meta); }
+.form-group { margin: 0 0 var(--s3); padding: 0; border: 0; }
+.form-group + .form-group { padding-top: var(--s3); border-top: 1px solid var(--line); }
+.form-group legend {
+  padding: 0; margin-bottom: var(--s2);
+  font-size: 12px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2);
+}
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s4); }
+.form-grid .span-2 { grid-column: 1 / -1; }
+.order-dialog .btn-row { margin-top: var(--s2); }
+
+/* ---------- Order detail (admin/order.html) ---------- */
+.back-link {
+  display: inline-flex; align-items: center; gap: var(--s1); margin-bottom: var(--s3);
+  color: var(--ink-2); font-size: var(--fs-meta); font-weight: 500; text-decoration: none;
+}
+.back-link:hover { color: var(--ink); }
+.back-link .icon { width: 16px; height: 16px; }
+
+.order-head { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); }
+.order-title { display: flex; align-items: center; gap: var(--s2); }
+.order-title h1 { margin: 0; font-size: var(--fs-h1); font-weight: 500; letter-spacing: .01em; }
+.copy-btn .icon { width: 16px; height: 16px; }
+.order-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.order-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); margin: 0; color: var(--ink-2); font-size: var(--fs-meta); }
+.order-meta .dot { color: var(--ink-3); }
+
+.order-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: var(--s4); align-items: start; }
+.order-col { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.order-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
+
+/* Label / value list inside the Customer and Device panels. */
+.details { display: grid; grid-template-columns: max-content 1fr; gap: var(--s2) var(--s4); margin: 0; }
+.details dt { color: var(--ink-2); font-size: var(--fs-meta); }
+.details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.details dd.pre { white-space: pre-line; }
+.plain-link { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line-strong); }
+.plain-link:hover { border-bottom-color: var(--ink); }
+
+/* Quote */
+.quote-decision { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
+.quote-diagnosis { margin: 0 0 var(--s3); white-space: pre-line; }
+.quote-within { margin: var(--s3) 0 0; }
+.kv small { display: inline; }
+
+/* Actions */
+.action-list { display: flex; flex-direction: column; gap: var(--s2); }
+.action-list .btn { width: 100%; }
+.action-hint { margin: var(--s3) 0 0; padding: var(--s2) 10px; color: var(--ink-2); background: var(--canvas); border-radius: var(--radius-sm); }
+.action-list + .action-hint { margin-top: var(--s3); }
+
+/* Timeline rows: chip left, relative time right. */
+.timeline li { gap: 4px; }
+.tl-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.tl-row time { font-size: var(--fs-small); color: var(--ink-3); white-space: nowrap; }
+
+/* Technician / assignment card (admin only) */
+.assign-current { margin: 0 0 var(--s3); }
+.assign-block { display: flex; flex-direction: column; gap: var(--s2); }
+.assign-block > .btn { align-self: flex-start; }
+.suggest-card {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
+  padding: 10px var(--s3); background: var(--canvas); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.suggest-card small { display: block; font-size: var(--fs-small); }
+.assign-manual { margin: var(--s4) 0 0; padding-top: var(--s3); border-top: 1px solid var(--line); }
+.assign-row { display: flex; gap: var(--s2); }
+.assign-row select { flex: 1; min-width: 0; }
+.assign-message .note { margin-bottom: 0; }
+
+@media (max-width: 1180px) {
+  .order-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .order-pair { grid-template-columns: 1fr; }
+}
+
+/* Tablet (sidebar stays; the table scrolls sideways inside .table-wrap if it must). */
+@media (max-width: 1180px) {
+  .orders-tbl .col-created { display: none; }
+  .orders-tbl .device { max-width: 200px; }
+}
+@media (max-width: 1023px) {
+  .main { padding: var(--s4); }
+  .summary { grid-template-columns: repeat(2, 1fr); }
+  .summary-item:nth-child(3) { border-left: none; }
+  .summary-item:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .filters .search { flex: 1 1 100%; }
+}
+@media (max-width: 600px) {
+  .form-grid { grid-template-columns: 1fr; }
+}

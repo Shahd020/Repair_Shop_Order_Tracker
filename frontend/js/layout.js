@@ -18,7 +18,7 @@ import { LOGIN_PAGE } from './config.js';
 
 /** Every staff page. Page files live at these paths; owner = who builds the page. */
 export const NAV = [
-  { key: 'orders', label: 'Orders', href: '/admin/orders.html', roles: ['admin', 'technician'],
+  { key: 'orders', label: 'Orders', href: '/admin/orders.html', roles: ['admin'], // technicians use My jobs
     icon: ['M4 6h16M4 12h16M4 18h10'] },                                                      // Shahd
   { key: 'jobs', label: 'My jobs', href: '/technician/jobs.html', roles: ['technician'],
     icon: ['M9 3h6v3H9z', 'M7 4.5H5V21h14V4.5h-2', 'M9 12h6M9 16h4'] },                       // Jomana

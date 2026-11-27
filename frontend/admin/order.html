@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Order detail (owner: Shahd, Service 1) — admin + technician. Script: /js/admin-order.js -->
+  <title>Order · Repair Shop</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages-orders.css">
+</head>
+<body>
+  <div class="app">
+    <!-- layout.js inserts the sidebar here -->
+    <main class="main" id="main">
+      <a class="back-link" id="back-link" href="/admin/orders.html">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        <span id="back-text">All orders</span>
+      </a>
+
+      <div id="page-message"></div>
+
+      <!-- Filled by admin-order.js; skeleton until the order loads. -->
+      <div id="order-root" aria-busy="true"></div>
+    </main>
+  </div>
+  <script type="module" src="/js/admin-order.js"></script>
+</body>
+</html>
