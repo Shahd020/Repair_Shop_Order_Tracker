@@ -19,6 +19,15 @@ set -euo pipefail
 
 source "$(dirname "$0")/_lib.sh" || exit 1
 
+# No call may hang forever. Floci takes ~3 min to process a ~9 MB update-function-code and
+# sometimes never sends the reply; the CLI then times out and RETRIES (re-uploading each time),
+# which looked like an endless hang. So: every call gets connect/read timeouts, and the code
+# upload is sent once (no retries) and then confirmed by polling (see upload_code).
+READ_TIMEOUT=60
+export AWS_MAX_ATTEMPTS=2                   # CLI default retries 4× on a timeout → minutes of "hang"
+UPLOAD_MAX_WAIT="${UPLOAD_MAX_WAIT:-600}"   # seconds to wait for Floci to apply a code upload
+awsl() { aws --endpoint-url="$FLOCI_ENDPOINT" --cli-connect-timeout 10 --cli-read-timeout "$READ_TIMEOUT" "$@"; }
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ACCOUNT="000000000000"
 REGION="${AWS_REGION:-us-east-1}"
@@ -97,6 +106,53 @@ wait_ready() {   # $1 = function name: wait until the create/update has finished
     echo "ERROR: $1 not ready after 120 s" >&2; return 1
 }
 
+# $1 = function name, $2 = zip. Sends the code ONCE, then polls until Floci shows the new code
+# (LastModified changed + CodeSize = zip size; Floci's CodeSha256 isn't the zip's hash, so it
+# can't be compared). A missing reply is OK as long as the code arrives within UPLOAD_MAX_WAIT.
+upload_code() {
+    local name="$1" zip="$2" size before info waited=0 f
+    size=$(stat -c %s "$zip")
+    before=$(awsl lambda get-function-configuration --function-name "$name" --query LastModified --output text)
+    if AWS_MAX_ATTEMPTS=1 aws --endpoint-url="$FLOCI_ENDPOINT" --cli-connect-timeout 10 --cli-read-timeout 30 \
+        lambda update-function-code --function-name "$name" --zip-file "fileb://$(win "$zip")" >/dev/null 2>&1; then
+        echo "  code: uploaded"
+    else
+        echo "  code: sent, no reply yet — Floci is still processing it (polling up to ${UPLOAD_MAX_WAIT} s)"
+    fi
+    while (( waited < UPLOAD_MAX_WAIT )); do
+        info=$(awsl lambda get-function-configuration --function-name "$name" \
+            --query '[LastModified, CodeSize, LastUpdateStatus]' --output text 2>/dev/null || true)
+        read -r -a f <<< "$info"
+        if [[ "${f[0]:-}" != "$before" && "${f[1]:-}" == "$size" && "${f[2]:-}" != InProgress ]]; then
+            (( waited > 0 )) && echo "  code: applied after ~${waited} s"
+            return 0
+        fi
+        sleep 5; waited=$(( waited + 5 ))
+    done
+    echo "ERROR: $name code not applied after ${UPLOAD_MAX_WAIT} s — check: docker logs --tail 100 repair-shop-floci" >&2
+    return 1
+}
+
+# $1 = function name, $2 = handler, $3 = role ARN. Floci can also leave update-function-configuration
+# without a reply, so: skip it when nothing changed; otherwise send once and poll until it shows.
+CONFIG_QUERY='[Handler, Role, Runtime, Timeout, MemorySize, Environment.Variables.SECRETS_ID, Environment.Variables.AWS_ENDPOINT_URL, Environment.Variables.NODE_ENV]'
+apply_config() {
+    local name="$1" want current waited=0
+    want=$(printf '%s\t' "$2" "$3" nodejs20.x 30 512 "$SECRET_NAME" "$LAMBDA_ENDPOINT" production)
+    current() { awsl lambda get-function-configuration --function-name "$name" --query "$CONFIG_QUERY" --output text 2>/dev/null | tr -d '\r'; }
+    if [[ "$(current)"$'\t' == "$want" ]]; then echo "  config: unchanged"; return 0; fi
+    AWS_MAX_ATTEMPTS=1 aws --endpoint-url="$FLOCI_ENDPOINT" --cli-connect-timeout 10 --cli-read-timeout 30 \
+        lambda update-function-configuration --function-name "$name" \
+        --runtime nodejs20.x --handler "$2" --role "$3" \
+        --timeout 30 --memory-size 512 --environment "$ENV_VARS" >/dev/null 2>&1 \
+        || echo "  config: sent, no reply yet (polling up to ${UPLOAD_MAX_WAIT} s)"
+    while (( waited < UPLOAD_MAX_WAIT )); do
+        [[ "$(current)"$'\t' == "$want" ]] && { echo "  config: updated"; return 0; }
+        sleep 5; waited=$(( waited + 5 ))
+    done
+    echo "ERROR: $name configuration not applied after ${UPLOAD_MAX_WAIT} s" >&2; return 1
+}
+
 # $1 = function name, $2 = folder under ROOT (e.g. services/orders-service), $3 = handler file
 deploy() {
     local name="$1" src="$ROOT/$2" folder; folder="$(basename "$2")"
@@ -117,15 +173,12 @@ deploy() {
     ensure_role "$name"
     local role_arn="arn:aws:iam::$ACCOUNT:role/$name-role"
     if awsl lambda get-function --function-name "$name" >/dev/null 2>&1; then
-        awsl lambda update-function-code --cli-read-timeout 300 --function-name "$name" \
-            --zip-file "fileb://$(win "$zip")" >/dev/null
+        upload_code "$name" "$zip"
         wait_ready "$name"
-        awsl lambda update-function-configuration --function-name "$name" \
-            --runtime nodejs20.x --handler "$folder/$3.handler" --role "$role_arn" \
-            --timeout 30 --memory-size 512 --environment "$ENV_VARS" >/dev/null
+        apply_config "$name" "$folder/$3.handler" "$role_arn"
         echo "  Lambda $name: updated"
     else
-        awsl lambda create-function --cli-read-timeout 300 --function-name "$name" \
+        READ_TIMEOUT=300 awsl lambda create-function --function-name "$name" \
             --runtime nodejs20.x --handler "$folder/$3.handler" --role "$role_arn" \
             --timeout 30 --memory-size 512 --environment "$ENV_VARS" \
             --zip-file "fileb://$(win "$zip")" >/dev/null
