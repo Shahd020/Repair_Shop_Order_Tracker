@@ -1,0 +1,73 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notifications · Repair Shop</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages-notifications.css">
+</head>
+<body>
+  <div class="app">
+    <main class="main" id="main">
+      <div class="topbar">
+        <div>
+          <h1>Notifications</h1>
+          <p id="page-subtitle">Email delivery history and retry management</p>
+        </div>
+        <button class="btn primary" type="button" id="refresh-btn">Refresh</button>
+      </div>
+
+      <div id="page-message"></div>
+
+      <div class="stats" id="notification-stats">
+        <div class="stat">
+          <small>Total</small>
+          <b id="stat-total">—</b>
+          <span>Notifications</span>
+        </div>
+        <div class="stat">
+          <small>Queued</small>
+          <b id="stat-queued">—</b>
+          <span>Waiting for delivery</span>
+        </div>
+        <div class="stat">
+          <small>Sent</small>
+          <b id="stat-sent">—</b>
+          <span>Successfully sent</span>
+        </div>
+        <div class="stat">
+          <small>Failed</small>
+          <b id="stat-failed">—</b>
+          <span>Need attention</span>
+        </div>
+      </div>
+
+      <section class="panel notifications-panel">
+        <div class="notifications-toolbar">
+          <div>
+            <h2 class="panel-title">Notification records</h2>
+          </div>
+          <div class="filter-field">
+            <label for="status-filter">Filter by status</label>
+            <select id="status-filter">
+              <option value="">All statuses</option>
+              <option value="queued">Queued</option>
+              <option value="sent">Sent</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="notifications-content">
+          <p class="muted">Loading notifications...</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/admin/notifications.js"></script>
+</body>
+</html>

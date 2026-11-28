@@ -1,0 +1,92 @@
+
+/* Page-specific styles for the admin notifications page — owner: Engy */
+
+.notifications-panel {
+  margin-top: var(--s5);
+}
+
+.notifications-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
+  flex-wrap: wrap;
+}
+
+.notifications-toolbar .panel-title {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 180px;
+}
+
+.filter-field label {
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+}
+
+.filter-field select {
+  height: 38px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+#notifications-content {
+  margin-top: var(--s4);
+}
+
+.error-detail {
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  max-width: 280px;
+  display: block;
+}
+
+.notifications-panel .table-wrap {
+  margin-top: var(--s2);
+}
+
+.notifications-panel .tbl td {
+  font-size: var(--fs-meta);
+}
+
+.notifications-panel .tbl td small {
+  overflow-wrap: anywhere;
+}
+
+.notifications-panel .tbl td:last-child {
+  white-space: nowrap;
+}
+
+#notification-stats {
+  margin-top: var(--s5);
+}
+
+@media (max-width: 900px) {
+  #notification-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  #notification-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .notifications-toolbar {
+    flex-direction: column;
+  }
+
+  .filter-field {
+    width: 100%;
+  }
+}

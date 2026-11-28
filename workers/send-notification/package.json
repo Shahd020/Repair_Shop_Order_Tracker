@@ -9,11 +9,15 @@
     "node": ">=20"
   },
   "scripts": {
-    "start": "node --env-file=../../.env index.js"
+    "start": "node --env-file=../../.env index.js",
+    "test-local": "node --env-file=../../.env test-local.js"
   },
   "dependencies": {
-    "@aws-sdk/client-sqs": "^3.1177.0",
     "@aws-sdk/client-ses": "^3.1177.0",
-    "pg": "^8.23.1"
+    "@aws-sdk/client-secrets-manager": "^3.1177.0",
+    "@aws-sdk/client-sqs": "^3.1177.0",
+    "@neondatabase/serverless": "^1.0.2",
+    "dotenv": "^16.4.7",
+    "ws": "^8.18.0"
   }
 }
