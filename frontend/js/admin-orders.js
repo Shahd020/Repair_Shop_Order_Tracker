@@ -7,7 +7,7 @@ import { api } from './api.js';
 import { initStaffPage, setNavCount } from './layout.js';
 import {
   el, statusBadge, priorityTag, warrantyBadge, shortDate, toast, showApiError, clearBanner,
-  enableInlineValidation, checkForm, clearFieldError, withLoading, skeletonRows, doneLoading, emptyTable,
+  enableInlineValidation, trapFocus, checkForm, clearFieldError, withLoading, skeletonRows, doneLoading, emptyTable,
   STATUS_LABELS,
 } from './ui.js';
 
@@ -198,6 +198,7 @@ function customChecks(input) {
 form.addEventListener('input', (e) => customChecks(e.target));
 form.addEventListener('focusout', (e) => customChecks(e.target));
 enableInlineValidation(form);
+trapFocus(dialog);
 
 function openDialog() {
   for (const input of form.elements) if (input.name) clearFieldError(input);

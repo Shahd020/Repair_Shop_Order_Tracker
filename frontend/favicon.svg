@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- "RS" badge like the .mark logo: accent background, cream text, gold underline (tokens.css colours) -->
+  <defs><clipPath id="badge"><rect width="32" height="32" rx="6"/></clipPath></defs>
+  <g clip-path="url(#badge)">
+    <rect width="32" height="32" fill="#1F4A36"/>
+    <rect y="28" width="32" height="4" fill="#A8841C"/>
+  </g>
+  <text x="16" y="20.5" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="14" font-weight="700" fill="#F4E7A1">RS</text>
+</svg>

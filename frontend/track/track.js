@@ -1,7 +1,7 @@
 import { api } from '../js/api.js';
 import {
   el, toast, showApiError, statusBadge, STATUS_PATH,
-  statusLabel, money, withLoading
+  statusLabel, money, withLoading, dateTime, deviceLabel, priorityTag, confirmDialog
 } from '../js/ui.js';
 import { TURNSTILE_SITE_KEY } from '../js/config.js';
 
@@ -50,6 +50,7 @@ function renderLookup() {
   const form = el('form', { id: 'tracking-form', className: 'portal-card' });
 
   const code = el('input', {
+    id: 'track-code',
     name: 'code',
     required: true,
     placeholder: 'RS-7K4Q9P',
@@ -58,6 +59,7 @@ function renderLookup() {
   });
 
   const phone = el('input', {
+    id: 'track-phone',
     name: 'phone',
     type: 'text',
     required: true,
@@ -74,9 +76,9 @@ function renderLookup() {
   const widget = el('div', { id: 'turnstile-widget' });
 
   form.append(
-    el('label', {}, 'Tracking code'),
+    el('label', { for: 'track-code' }, 'Tracking code'),
     code,
-    el('label', {}, 'Last 4 digits of your phone'),
+    el('label', { for: 'track-phone' }, 'Last 4 digits of your phone'),
     phone,
     widget,
     button
@@ -168,7 +170,7 @@ function renderTimeline(order) {
       el('div', { className: 'timeline-content' },
         el('strong', {}, statusLabel(status)),
         historyItem
-          ? el('small', {}, new Date(historyItem.changedAt).toLocaleString())
+          ? el('small', {}, dateTime(historyItem.changedAt))
           : el('small', {}, index === currentIndex ? 'Current status' : 'Pending')
       )
     );
@@ -235,15 +237,23 @@ function renderTimeline(order) {
       reject
     );
   } else {
-    card.append(el('p', {}, `Decision: ${quote.decision || 'Not available'}`));
+    const DECISIONS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
+    card.append(el('p', {}, `Decision: ${DECISIONS[quote.decision] || quote.decision || 'Not available'}`));
   }
 
   container.append(card);
 }
 
 async function decideQuote(decision, button) {
-  if (decision === 'rejected' && !confirm('Are you sure you want to reject this quote?')) {
-    return;
+  if (decision === 'rejected') {
+    const ok = await confirmDialog({
+      title: 'Reject this quote?',
+      message: 'The repair will not go ahead and the device will be returned to you unrepaired.',
+      confirmText: 'Reject quote',
+      cancelText: 'Go back',
+      danger: true
+    });
+    if (!ok) return;
   }
 
   await withLoading(button, 'Submitting…', async () => {
@@ -362,20 +372,23 @@ function renderOrder(order) {
   summary.append(
     el('h2', {}, 'Repair status'),
     statusBadge(order.status),
-    el('p', {}, `${order.deviceType || 'Device'}${order.deviceModel ? ` · ${order.deviceModel}` : ''}`),
-    el('p', {}, `Tracking code: ${order.trackingCode}`),
-    el('p', {}, `Priority: ${order.priority || 'Normal'}`)
+    el('p', {}, `${deviceLabel(order.deviceType) || 'Device'}${order.deviceModel ? ` · ${order.deviceModel}` : ''}`),
+    el('p', {}, 'Tracking code: ', el('span', { className: 'mono' }, order.trackingCode))
   );
+
+  if (order.priority) {
+    summary.append(el('p', {}, 'Priority: ', priorityTag(order.priority)));
+  }
 
   if (order.createdAt) {
     summary.append(
-      el('p', {}, `Received: ${new Date(order.createdAt).toLocaleString()}`)
+      el('p', {}, `Received: ${dateTime(order.createdAt)}`)
     );
   }
 
   if (order.dueAt) {
     summary.append(
-      el('p', {}, `Expected completion: ${new Date(order.dueAt).toLocaleString()}`)
+      el('p', {}, `Expected completion: ${dateTime(order.dueAt)}`)
     );
   }
 

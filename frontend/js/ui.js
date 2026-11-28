@@ -104,6 +104,13 @@ export function priorityTag(priority) {
 
 // 3. Formatting (codes, money, dates)
 
+/** Device types (= technician specializations) as people read them: 'phone' -> "Phone". */
+export const DEVICE_LABELS = { phone: 'Phone', laptop: 'Laptop', tablet: 'Tablet', console: 'Console' };
+export function deviceLabel(type) {
+  if (!type) return '';
+  return DEVICE_LABELS[type] || String(type).charAt(0).toUpperCase() + String(type).slice(1);
+}
+
 /** 1396.5 -> "1,396.50 EGP" (put it in an element with class "mono"). */
 export function money(amount, withCurrency = true) {
   const text = Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -201,6 +208,24 @@ export function confirmDialog({ title, message, confirmText = 'Confirm', cancelT
     document.body.append(dialog);
     dialog.showModal();
     cancelBtn.focus();
+  });
+}
+
+
+/**
+ * Keep Tab / Shift+Tab cycling inside an open dialog. showModal() already makes the page
+ * behind it inert, but Tab on the last control would still move focus out to the browser bar.
+ */
+export function trapFocus(dialog) {
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const items = [...dialog.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')]
+      .filter((n) => !n.disabled && n.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
 }
 
