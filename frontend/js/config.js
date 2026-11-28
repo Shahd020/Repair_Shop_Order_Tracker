@@ -27,7 +27,7 @@ const LOCAL_SERVICES = {
  *       'https://<random-words>.trycloudflare.com'
  * A Quick Tunnel gets a NEW random URL every time it starts: update this line and redeploy.
  */
-export const API_BASE_URL = 'https://lawsuit-lcd-minneapolis-petite.trycloudflare.com/restapis/7da7016438/$default/_user_request_';
+export const API_BASE_URL = 'https://people-narrow-wooden-travelers.trycloudflare.com/restapis/7da7016438/$default/_user_request_';
 
 /** Full URL for an API path, e.g. apiUrl('/api/orders?status=received'). */
 export function apiUrl(path) {
@@ -38,11 +38,12 @@ export function apiUrl(path) {
   return LOCAL_SERVICES[prefix] + path;
 }
 
-/** Cloudflare Turnstile SITE key (public by design). Locally: Cloudflare's test key that always passes. */
-export const TURNSTILE_SITE_KEY = IS_LOCAL ? '1x00000000000000000000AA' : 'REPLACE-WITH-REAL-SITE-KEY';
+/** Cloudflare Turnstile SITE key (public by design). One widget allows both
+ *  repair-shop-team02.pages.dev and localhost. Its secret is TURNSTILE_SECRET_KEY in .env / Secrets Manager. */
+export const TURNSTILE_SITE_KEY = '0x4AAAAAAGXN6uTity3JBaPZ';
 
 /** Where staff are sent when they are not logged in or their session expired. */
 export const LOGIN_PAGE = '/index.html';
 
 /** Give up on a request after this long (ms) and show an error instead of spinning forever. */
-export const REQUEST_TIMEOUT_MS = 15000;
+export const REQUEST_TIMEOUT_MS = 30000; // 30 s: a cold Lambda start on Floci can take 20+ s
