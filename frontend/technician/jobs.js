@@ -13,6 +13,7 @@ import {
   showBanner,
   clearBanner,
   withLoading,
+  deviceLabel,
   toast,
 } from '../js/ui.js';
 
@@ -147,7 +148,7 @@ if (user) {
         'div',
         {},
         el('span', { className: 'job-tracking' }, job.trackingCode || `Order #${job.orderId}`),
-        el('h2', {}, `${job.deviceType || 'Device'}${job.deviceModel ? ` · ${job.deviceModel}` : ''}`),
+        el('h2', {}, `${deviceLabel(job.deviceType) || 'Device'}${job.deviceModel ? ` · ${job.deviceModel}` : ''}`),
       ),
       el(
         'div',

@@ -5,7 +5,8 @@ import {
   emptyState,
   showApiError,
   skeletonBlock,
-  toast
+  toast,
+  deviceLabel
 } from './ui.js';
 
 const user = initStaffPage({
@@ -19,22 +20,22 @@ const message = document.getElementById('page-message');
 const recalculateButton = document.getElementById('recalculate-button');
 
 function formatNumber(value, decimals = 0) {
-  if (value === null || value === undefined) return '—';
+  if (value === null || value === undefined) return 'â€”';
 
   const number = Number(value);
 
-  if (!Number.isFinite(number)) return '—';
+  if (!Number.isFinite(number)) return 'â€”';
 
   return number.toFixed(decimals);
 }
 
 function formatHours(value) {
-  if (value === null || value === undefined) return '—';
+  if (value === null || value === undefined) return 'â€”';
   return `${formatNumber(value, 1)} hrs`;
 }
 
 function formatPercentage(value) {
-  if (value === null || value === undefined) return '—';
+  if (value === null || value === undefined) return 'â€”';
   return `${formatNumber(value, 1)}%`;
 }
 
@@ -63,10 +64,10 @@ function renderOverview(performances) {
   ).length;
 
   const stats = [
-    ['Total Technicians', totalTechnicians],
-    ['Available Technicians', availableTechnicians],
-    ['Active Jobs', totalActiveJobs],
-    ['Completed Orders', totalCompletedOrders]
+    ['Total technicians', totalTechnicians],
+    ['Available technicians', availableTechnicians],
+    ['Active jobs', totalActiveJobs],
+    ['Completed orders', totalCompletedOrders]
   ];
 
   content.replaceChildren(
@@ -112,21 +113,21 @@ function renderTable(performances) {
           {},
           technician.name || `Technician #${technician.id}`
         ),
-        el('td', {}, technician.specialization || '—'),
+        el('td', {}, deviceLabel(technician.specialization) || 'â€”'),
         el('td', { className: 'r num' },
-          stats ? formatNumber(stats.activeJobs) : '—'
+          stats ? formatNumber(stats.activeJobs) : 'â€”'
         ),
         el('td', { className: 'r num' },
-          stats ? formatNumber(stats.completedOrders) : '—'
+          stats ? formatNumber(stats.completedOrders) : 'â€”'
         ),
         el('td', { className: 'r num' },
-          stats ? formatHours(stats.averageTurnaroundHours) : '—'
+          stats ? formatHours(stats.averageTurnaroundHours) : 'â€”'
         ),
         el('td', { className: 'r num' },
-          stats ? formatPercentage(stats.onTimeRate) : '—'
+          stats ? formatPercentage(stats.onTimeRate) : 'â€”'
         ),
         el('td', { className: 'r num' },
-          stats ? formatRating(stats.averageRating) : '—'
+          stats ? formatRating(stats.averageRating) : 'â€”'
         )
       );
     })
@@ -150,7 +151,7 @@ async function loadPerformance() {
     ) {
       message.replaceChildren(
         el('div', { className: 'note warn' },
-          'Statistics have not been calculated yet. The performance worker is not active.'
+          "Stats haven't been calculated yet â€” click Recalculate now."
         )
       );
     } else {
