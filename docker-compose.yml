@@ -10,6 +10,9 @@ services:
       FLOCI_DEFAULT_REGION: us-east-1
       FLOCI_STORAGE_MODE: persistent
       FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+      # Keep idle Lambda containers for 2 hours (Floci's default stops them after ~5 min,
+      # and a cold start takes 20-35 s). Run infra/warm.sh once before a demo.
+      FLOCI_SERVICES_LAMBDA_CONTAINER_IDLE_TIMEOUT_SECONDS: "7200"
     volumes:
       - ./floci-data:/app/data
       # Floci runs each Lambda in its own Docker container, so it needs the Docker socket.
