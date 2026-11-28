@@ -4,9 +4,7 @@ const { hashPassword } = require('../../shared/auth');
 const { conflict, notFound } = require('../../shared/errors');
 const { CLOSED_STATUSES } = require('../../shared/statusRules');
 
-// ============================================================
 // 1. CREATE TECHNICIAN
-// ============================================================
 
 async function createTechnician(data) {
   // Hash the password before opening the database transaction.
@@ -57,9 +55,7 @@ async function createTechnician(data) {
   }
 }
 
-// ============================================================
 // 2. GET ALL TECHNICIANS
-// ============================================================
 
 async function getTechnicians() {
   const technicians = await db.query(
@@ -87,9 +83,7 @@ async function getTechnicians() {
   return technicians;
 }
 
-// ============================================================
 // 3. UPDATE TECHNICIAN AVAILABILITY
-// ============================================================
 
 async function updateAvailability(technicianId, isAvailable) {
   return db.withTransaction(async (client) => {
@@ -226,9 +220,7 @@ async function updateAvailability(technicianId, isAvailable) {
   });
 }
 
-// ============================================================
 // 4. GET TECHNICIAN JOBS
-// ============================================================
 
 async function getTechnicianJobs(technicianId) {
   // Step 1: Check that the technician exists.
@@ -281,9 +273,7 @@ async function getTechnicianJobs(technicianId) {
   };
 }
 
-// ============================================================
 // EXPORT FUNCTIONS
-// ============================================================
 
 module.exports = {
   createTechnician,

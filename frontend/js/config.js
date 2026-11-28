@@ -1,7 +1,5 @@
-// =====================================================================
-// Frontend settings — the ONLY values that differ between local and deployed (Team 02)
+// Frontend settings - the ONLY values that differ between local and deployed (Team 02)
 // No secrets here: everything in the frontend is visible to anyone.
-// =====================================================================
 
 /** True when the page is served from this computer (e.g. http://localhost:5500). */
 export const IS_LOCAL = ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -11,25 +9,25 @@ export const IS_LOCAL = ['localhost', '127.0.0.1'].includes(window.location.host
  * so the first part of the path decides where the request goes.
  */
 const LOCAL_SERVICES = {
-  '/api/auth': 'http://localhost:3001',          // orders-service      (Service 1)
+  '/api/auth': 'http://localhost:3001', // orders-service      (Service 1)
   '/api/orders': 'http://localhost:3001',
-  '/api/tracking': 'http://localhost:3002',      // portal-service      (Service 2)
+  '/api/tracking': 'http://localhost:3002', // portal-service      (Service 2)
   '/api/notifications': 'http://localhost:3002',
-  '/api/technicians': 'http://localhost:3003',   // technicians-service (Service 3)
+  '/api/technicians': 'http://localhost:3003', // technicians-service (Service 3)
   '/api/assignments': 'http://localhost:3003',
 };
 
 /**
  * THE ONE SWITCH between local and gateway (no trailing slash):
- *   ''  → local mode: each service on its own port (table above). Default.
- *   a URL → EVERY /api/* call goes to that one host, e.g.
+ *   ''  -> local mode: each service on its own port (table above). Default.
+ *   a URL -> EVERY /api/* call goes to that one host, e.g.
  *     the API Gateway on Floci (copy it from infra/.api-url):
  *       'http://localhost:4566/restapis/<apiId>/$default/_user_request_'
  *     or the Cloudflare Tunnel URL in front of it (deployed site):
  *       'https://<random-words>.trycloudflare.com'
  * A Quick Tunnel gets a NEW random URL every time it starts: update this line and redeploy.
  */
-export const API_BASE_URL = '';
+export const API_BASE_URL = 'https://lawsuit-lcd-minneapolis-petite.trycloudflare.com/restapis/7da7016438/$default/_user_request_';
 
 /** Full URL for an API path, e.g. apiUrl('/api/orders?status=received'). */
 export function apiUrl(path) {

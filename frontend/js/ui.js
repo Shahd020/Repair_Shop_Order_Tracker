@@ -1,5 +1,4 @@
-// =====================================================================
-// Repair Shop Order Tracker — shared UI helpers (Team 02)
+// Repair Shop Order Tracker - shared UI helpers (Team 02)
 // The JavaScript half of components.css: builds and controls toasts, the
 // confirm dialog, badges, field errors, loading states and empty states.
 //
@@ -9,18 +8,17 @@
 //   import { toast, confirmDialog, statusBadge } from './ui.js';
 //
 // SAFETY RULE: data from the backend is only ever put on the page with
-// textContent (inside el()), never innerHTML — so a customer name like
-// "<script>…" shows as plain text instead of running (prevents XSS).
-// =====================================================================
+// textContent (inside el()), never innerHTML - so a customer name like
+// "<script>..." shows as plain text instead of running (prevents XSS).
 
 
-// ---------- 1. Building elements safely ----------
+// 1. Building elements safely
 
 /**
  * Create an element in one line.
  *   el('td', { className: 'code' }, 'RS-7K4Q9P')
  *   el('button', { className: 'btn', type: 'button', onclick: save }, 'Save')
- * - attrs: className, dataset {...}, on<event> functions, anything else → setAttribute.
+ * - attrs: className, dataset {...}, on<event> functions, anything else -> setAttribute.
  * - children: strings (added as TEXT, never HTML), elements, or arrays of them. null is skipped.
  */
 export function el(tag, attrs = {}, ...children) {
@@ -62,7 +60,7 @@ export const ICONS = {
 };
 
 
-// ---------- 2. Statuses, badges, priority ----------
+// 2. Statuses, badges, priority
 
 // The ONE place that turns a database status into words people read.
 // Order = the normal repair path (used by the customer stepper).
@@ -83,12 +81,12 @@ export function statusLabel(status) {
   return STATUS_LABELS[status] || String(status);
 }
 
-/** <span class="badge" data-status="in_repair">In repair</span> — colour comes from components.css. */
+/** <span class="badge" data-status="in_repair">In repair</span> - colour comes from components.css. */
 export function statusBadge(status) {
   return el('span', { className: 'badge', dataset: { status } }, statusLabel(status));
 }
 
-/** Red outline badge. daysLate optional: "Overdue · 2 days". */
+/** Red outline badge. daysLate optional: "Overdue - 2 days". */
 export function overdueBadge(daysLate) {
   const text = daysLate > 0 ? `Overdue · ${daysLate} ${daysLate === 1 ? 'day' : 'days'}` : 'Overdue';
   return el('span', { className: 'badge overdue' }, text);
@@ -104,27 +102,27 @@ export function priorityTag(priority) {
 }
 
 
-// ---------- 3. Formatting (codes, money, dates) ----------
+// 3. Formatting (codes, money, dates)
 
-/** 1396.5 → "1,396.50 EGP" (put it in an element with class "mono"). */
+/** 1396.5 -> "1,396.50 EGP" (put it in an element with class "mono"). */
 export function money(amount, withCurrency = true) {
   const text = Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return withCurrency ? `${text} EGP` : text;
 }
 
-/** ISO date string → "24 Nov". */
+/** ISO date string -> "24 Nov". */
 export function shortDate(iso) {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-/** ISO date string → "20 Nov, 16:40" (used in the status timeline). */
+/** ISO date string -> "20 Nov, 16:40" (used in the status timeline). */
 export function dateTime(iso) {
   const d = new Date(iso);
   return `${shortDate(d)}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 
-// ---------- 4. Toasts (bottom-right, auto-hide after 4 s) ----------
+// 4. Toasts (bottom-right, auto-hide after 4 s)
 
 function toastStack() {
   let stack = document.querySelector('.toast-stack');
@@ -152,7 +150,7 @@ export function toast(title, message = '', { type = 'ok', duration = 4000 } = {}
 }
 
 
-// ---------- 5. Banner (message that stays on the page) ----------
+// 5. Banner (message that stays on the page)
 
 /**
  * showBanner(document.querySelector('#page-message'), 'Could not load orders.', 'Check your connection and try again.', 'err')
@@ -169,10 +167,10 @@ export function clearBanner(container) {
 }
 
 
-// ---------- 6. Confirm dialog (replaces the browser's confirm()) ----------
+// 6. Confirm dialog (replaces the browser's confirm())
 
 /**
- * Ask before something important happens. Returns a Promise → true (confirmed) / false.
+ * Ask before something important happens. Returns a Promise -> true (confirmed) / false.
  *   const ok = await confirmDialog({
  *     title: 'Cancel order RS-QW4N7E?',
  *     message: 'The order moves to Cancelled and the customer is emailed. This can\'t be undone.',
@@ -197,7 +195,7 @@ export function confirmDialog({ title, message, confirmText = 'Confirm', cancelT
     let answer = false;
     cancelBtn.addEventListener('click', () => dialog.close());
     confirmBtn.addEventListener('click', () => { answer = true; dialog.close(); });
-    // 'close' fires for both buttons AND for Esc — one place to clean up.
+    // 'close' fires for both buttons AND for Esc - one place to clean up.
     dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
 
     document.body.append(dialog);
@@ -207,7 +205,7 @@ export function confirmDialog({ title, message, confirmText = 'Confirm', cancelT
 }
 
 
-// ---------- 7. Form fields: errors and inline validation ----------
+// 7. Form fields: errors and inline validation
 // Field markup (see components.css section 4):
 //   <div class="field">
 //     <label for="phone">Customer phone <em>*</em></label>
@@ -256,7 +254,7 @@ function messageFor(input) {
 /**
  * Turn on inline validation for a form: check each field when the user leaves it (blur),
  * and clear the error as soon as they fix it. Uses the HTML rules on the inputs
- * (required, pattern, min, max, maxlength, type="email") — the SERVER still validates everything.
+ * (required, pattern, min, max, maxlength, type="email") - the SERVER still validates everything.
  */
 export function enableInlineValidation(form) {
   form.noValidate = true; // we show our own messages instead of the browser's pop-up bubbles
@@ -286,13 +284,13 @@ export function checkForm(form) {
 }
 
 
-// ---------- 8. Showing backend errors ----------
+// 8. Showing backend errors
 
 /**
- * Show an error that came back from our API — never raw JSON.
+ * Show an error that came back from our API - never raw JSON.
  * apiError = { status, code, message, field? } (built from { "error": { "code", "message" } }).
- * - 400 with a field name that exists in the form → message under that field.
- * - everything else (400 without field, 401, 403, 404, 409, 429, 500) → red toast,
+ * - 400 with a field name that exists in the form -> message under that field.
+ * - everything else (400 without field, 401, 403, 404, 409, 429, 500) -> red toast,
  *   or a banner if a container is given (use a banner when the whole page failed to load).
  */
 export function showApiError(apiError, { form = null, bannerContainer = null } = {}) {
@@ -322,11 +320,11 @@ const TITLES = {
 };
 
 
-// ---------- 9. Loading states ----------
+// 9. Loading states
 
 /**
- * Disable a button and change its text while a request runs, then restore it — even if it fails.
- *   await withLoading(saveBtn, 'Saving…', () => api.post('/api/orders', data));
+ * Disable a button and change its text while a request runs, then restore it - even if it fails.
+ *   await withLoading(saveBtn, 'Saving...', () => api.post('/api/orders', data));
  * Stops double-clicks creating two orders.
  */
 export async function withLoading(button, loadingText, task) {
@@ -369,12 +367,12 @@ export function doneLoading(container) {
 }
 
 
-// ---------- 10. Empty state ----------
+// 10. Empty state
 
 /**
- * emptyState({ title: 'No overdue orders', text: 'Everything is on schedule…',
+ * emptyState({ title: 'No overdue orders', text: 'Everything is on schedule...',
  *              actionText: 'Register order', onAction: openForm })
- * Returns an element — put it in the page (or in a table cell with colSpan).
+ * Returns an element - put it in the page (or in a table cell with colSpan).
  */
 export function emptyState({ title, text = '', actionText = '', onAction = null, iconPaths = ICONS.inbox }) {
   return el('div', { className: 'empty' },

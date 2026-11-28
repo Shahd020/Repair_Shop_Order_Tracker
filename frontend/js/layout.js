@@ -1,5 +1,4 @@
-// =====================================================================
-// Shared staff layout — sidebar with ALL navigation (Team 02)
+// Shared staff layout - sidebar with ALL navigation (Team 02)
 // Nobody needs to edit this file to add their page: every link already exists.
 //
 // In your page's JS (e.g. frontend/admin/orders.js):
@@ -8,10 +7,9 @@
 //   if (user) { /* load the page data */ }
 //
 // The HTML page only needs:   <div class="app"> <main class="main" id="main"> ... </main> </div>
-// (copy frontend/templates/staff-page.html). The sidebar is inserted before <main>.
+// The sidebar is inserted before <main>.
 //
-// Hiding links / redirecting is only for convenience — the SERVER checks the role on every request.
-// =====================================================================
+// Hiding links / redirecting is only for convenience - the SERVER checks the role on every request.
 import { el, icon } from './ui.js';
 import { getToken, getUser, clearSession } from './api.js';
 import { LOGIN_PAGE } from './config.js';
@@ -19,15 +17,15 @@ import { LOGIN_PAGE } from './config.js';
 /** Every staff page. Page files live at these paths; owner = who builds the page. */
 export const NAV = [
   { key: 'orders', label: 'Orders', href: '/admin/orders.html', roles: ['admin'], // technicians use My jobs
-    icon: ['M4 6h16M4 12h16M4 18h10'] },                                                      // Shahd
+    icon: ['M4 6h16M4 12h16M4 18h10'] }, // Shahd
   { key: 'jobs', label: 'My jobs', href: '/technician/jobs.html', roles: ['technician'],
-    icon: ['M9 3h6v3H9z', 'M7 4.5H5V21h14V4.5h-2', 'M9 12h6M9 16h4'] },                       // Jomana
+    icon: ['M9 3h6v3H9z', 'M7 4.5H5V21h14V4.5h-2', 'M9 12h6M9 16h4'] }, // Jomana
   { key: 'technicians', label: 'Technicians', href: '/admin/technicians.html', roles: ['admin'],
-    icon: ['M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M4 20c1.5-4 14.5-4 16 0'] },                 // Jomana
+    icon: ['M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M4 20c1.5-4 14.5-4 16 0'] }, // Jomana
   { key: 'performance', label: 'Performance', href: '/admin/performance.html', roles: ['admin'],
-    icon: ['M4 20V10M10 20V4M16 20v-7M22 20H2'] },                                            // Jomana
+    icon: ['M4 20V10M10 20V4M16 20v-7M22 20H2'] }, // Jomana
   { key: 'notifications', label: 'Notifications', href: '/admin/notifications.html', roles: ['admin'],
-    icon: ['M4 6h16v12H4z', 'M4 7l8 6 8-6'] },                                                // Engy
+    icon: ['M4 6h16v12H4z', 'M4 7l8 6 8-6'] }, // Engy
 ];
 
 const ROLE_LABELS = { admin: 'Admin', technician: 'Technician' };
@@ -45,7 +43,7 @@ export function logout() {
 
 /**
  * Make sure a staff member is logged in with an allowed role.
- * Not logged in → login page. Wrong role → their own start page. Returns the user or null.
+ * Not logged in -> login page. Wrong role -> their own start page. Returns the user or null.
  */
 export function requireStaff(roles = ['admin', 'technician']) {
   const user = getUser();
@@ -86,7 +84,7 @@ export function mountSidebar(activeKey, user) {
 
 /**
  * Show a number next to a nav link (e.g. open orders, failed notifications).
- * alert: true → red pill (use for things that need attention). 0/null hides it.
+ * alert: true -> red pill (use for things that need attention). 0/null hides it.
  */
 export function setNavCount(key, count, { alert = false } = {}) {
   const badge = document.querySelector(`.side a[data-nav="${key}"] .nav-count`);

@@ -1,5 +1,5 @@
 
-// portal-service — Express app (Service 2: Customer Portal & Notifications)
+// portal-service - Express app (Service 2: Customer Portal & Notifications)
 const express = require('express');
 const { cors } = require('../shared/cors');
 const { notFoundHandler, errorHandler } = require('../shared/errors');

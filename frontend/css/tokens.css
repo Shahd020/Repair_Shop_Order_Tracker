@@ -1,10 +1,9 @@
-/* =====================================================================
-   Repair Shop Order Tracker — design tokens (Team 02)
-   Source of truth: docs/design/Team02_UI_Style_Guide.html
+/*
+   Repair Shop Order Tracker - design tokens (Team 02)
    Load this file FIRST on every page, before components.css and pages.css.
-   ===================================================================== */
+ */
 
-/* ---------- 1. Fonts (self-hosted: our CSP blocks external font sites) ---------- */
+/* 1. Fonts (self-hosted: our CSP blocks external font sites) */
 /* font-display: swap = show text in a fallback font straight away, then swap
    to IBM Plex when it has loaded (text is never invisible while loading). */
 @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-style: normal; font-display: swap;
@@ -18,7 +17,7 @@
 @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-style: normal; font-display: swap;
   src: url("../fonts/IBMPlexMono-Medium.woff2") format("woff2"); }
 
-/* ---------- 2. Design tokens ---------- */
+/* 2. Design tokens */
 :root {
   /* --- Copied exactly from the style guide :root --- */
   --ink: #1B1F24; --ink-2: #57606A; --ink-3: #8B949E;
@@ -39,37 +38,37 @@
   --st-repair: #175CD3;     --st-repair-bg: #E4EEFC;
   --st-ready: #067647;      --st-ready-bg: #DFF3E8;
   --st-collected: #344054;  --st-collected-bg: #E9EAEC;
-  --st-stopped: #B42318;    --st-stopped-bg: #FBE6E4;  /* returned_unrepaired + cancelled */
+  --st-stopped: #B42318;    --st-stopped-bg: #FBE6E4; /* returned_unrepaired + cancelled */
 
   /* --- Added: colours the guide writes directly inside its component rules.
          Same values, just given a name so components.css never repeats a hex code. --- */
-  --warranty: #5B3FA8; --warranty-bg: #EFEAFB;        /* .warranty badge */
+  --warranty: #5B3FA8; --warranty-bg: #EFEAFB; /* .warranty badge */
   --priority-high: var(--danger); --priority-medium: #D49B00; --priority-low: var(--line-strong);
-  --danger-border: #E9B4AE;                            /* .btn.danger border */
-  --banner-border: #F6C7A8;                            /* .banner border */
-  --toast-ok: #3CCB7F; --toast-err: #F97066;           /* toast left edge */
-  --toast-sub: #C9CED6;                                /* toast second line */
-  --table-head: #FAF9F6;                               /* .tbl th background */
-  --card-bg: #FCFBF9;                                  /* .card (customer portal) */
-  --radius-lg: 8px;                                    /* dialogs */
+  --danger-border: #E9B4AE; /* .btn.danger border */
+  --banner-border: #F6C7A8; /* .banner border */
+  --toast-ok: #3CCB7F; --toast-err: #F97066; /* toast left edge */
+  --toast-sub: #C9CED6; /* toast second line */
+  --table-head: #FAF9F6; /* .tbl th background */
+  --card-bg: #FCFBF9; /* .card (customer portal) */
+  --radius-lg: 8px; /* dialogs */
 
   /* --- Added (team decision, WCAG AA): white text on --accent is only 3.6:1.
          Primary buttons use these instead; --accent stays for nav marker, focus ring, required *. --- */
-  --accent-btn: var(--accent-hover);                   /* #C94A08 → 4.7:1 with white text */
-  --accent-btn-hover: #A83E06;                         /* darker hover → 6.2:1; also banner links (5.4:1) */
-  --st-diagnosing-text: #846800;                       /* guide's #8A6D00 is 4.42:1 on its tint → 4.77:1 */
+  --accent-btn: var(--accent-hover); /* #C94A08 -> 4.7:1 with white text */
+  --accent-btn-hover: #A83E06; /* darker hover -> 6.2:1; also banner links (5.4:1) */
+  --st-diagnosing-text: #846800; /* guide's #8A6D00 is 4.42:1 on its tint -> 4.77:1 */
 
   /* --- Added: type scale from section 02 "Typography" (size / weight) --- */
-  --fs-display: 32px;  /* 600 — rarely used, big page headings */
-  --fs-h1: 24px;       /* 600 — page title in the top bar */
-  --fs-h2: 20px;       /* 600 — section headings */
-  --fs-lead: 16px;     /* 400 — intro sentences */
-  --fs-body: 14px;     /* 400 — default UI text */
-  --fs-meta: 13px;     /* 500 — labels, meta lines */
-  --fs-small: 12.5px;  /* hints, table sub-lines, badges */
+  --fs-display: 32px; /* 600 - rarely used, big page headings */
+  --fs-h1: 24px; /* 600 - page title in the top bar */
+  --fs-h2: 20px; /* 600 - section headings */
+  --fs-lead: 16px; /* 400 - intro sentences */
+  --fs-body: 14px; /* 400 - default UI text */
+  --fs-meta: 13px; /* 500 - labels, meta lines */
+  --fs-small: 12.5px; /* hints, table sub-lines, badges */
 }
 
-/* ---------- 3. Base elements ---------- */
+/* 3. Base elements */
 *, *::before, *::after { box-sizing: border-box; }
 
 body {

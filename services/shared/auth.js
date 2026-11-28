@@ -1,5 +1,4 @@
-// =====================================================================
-// Authentication helpers — shared by every service (Team 02)
+// Authentication helpers - shared by every service (Team 02)
 //
 // Staff (admin / technician) log in once and receive a JWT. The browser sends it
 // on every request:   Authorization: Bearer <token>
@@ -10,19 +9,18 @@
 //   router.post('/', requireAuth, requireRole('admin'), requireJson, asyncHandler(controller.create));
 //
 // The login ROUTE itself lives in orders-service (it needs the users table).
-// =====================================================================
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { unauthorized } = require('./errors');
 
-const ALGORITHM = 'HS256';      // the only algorithm we sign with AND accept
-const TOKEN_LIFETIME = '8h';    // about one shift; then the user logs in again
-const BCRYPT_ROUNDS = 10;       // cost factor: higher = slower to guess passwords
+const ALGORITHM = 'HS256'; // the only algorithm we sign with AND accept
+const TOKEN_LIFETIME = '8h'; // about one shift; then the user logs in again
+const BCRYPT_ROUNDS = 10; // cost factor: higher = slower to guess passwords
 
 /**
  * The secret is read on first use (not at load time) so the Secrets Manager loader
- * can set JWT_SECRET at Lambda start-up. A short secret is refused — it could be guessed.
- * (Plain Error → logged on the server, client sees a generic 500. The secret is never logged.)
+ * can set JWT_SECRET at Lambda start-up. A short secret is refused - it could be guessed.
+ * (Plain Error -> logged on the server, client sees a generic 500. The secret is never logged.)
  */
 function getSecret() {
   const secret = process.env.JWT_SECRET;
@@ -55,7 +53,7 @@ function verifyToken(token) {
     if (err.name === 'JsonWebTokenError' || err.name === 'NotBeforeError') {
       throw unauthorized('Your login is not valid. Please log in again.');
     }
-    throw err; // e.g. missing JWT_SECRET → real server problem → 500
+    throw err; // e.g. missing JWT_SECRET -> real server problem -> 500
   }
 }
 
@@ -79,7 +77,7 @@ function hashPassword(plain) {
   return bcrypt.hash(plain, BCRYPT_ROUNDS);
 }
 
-/** Compare a typed password with the saved hash → true/false. */
+/** Compare a typed password with the saved hash -> true/false. */
 function checkPassword(plain, hash) {
   return bcrypt.compare(plain, hash);
 }

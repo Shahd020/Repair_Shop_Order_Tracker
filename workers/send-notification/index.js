@@ -38,9 +38,7 @@ const STATUS_EMAILS = {
   },
 };
 
-// --------------------------------------------------
 // CONFIGURATION
-// --------------------------------------------------
 
 async function getConfig() {
   if (process.env.DATABASE_URL && process.env.SES_FROM_EMAIL) {
@@ -93,9 +91,7 @@ async function initialize() {
   });
 }
 
-// --------------------------------------------------
 // MESSAGE PARSING
-// --------------------------------------------------
 
 function parseMessage(body) {
   const parsed = JSON.parse(body);
@@ -116,9 +112,7 @@ function parseMessage(body) {
   return parsed;
 }
 
-// --------------------------------------------------
 // EMAIL SENDING
-// --------------------------------------------------
 
 async function sendNotification(notification) {
   if (!notification.recipient_email) {
@@ -150,9 +144,7 @@ async function sendNotification(notification) {
   );
 }
 
-// --------------------------------------------------
 // ADMIN RETRY PROCESSING
-// --------------------------------------------------
 
 async function processRetry(notificationId) {
   const rows = await sql`
@@ -239,9 +231,7 @@ async function processRetry(notificationId) {
   }
 }
 
-// --------------------------------------------------
 // ORDER STATUS EVENT PROCESSING
-// --------------------------------------------------
 
 async function processStatusEvent(event) {
   if (event.type !== "ORDER_STATUS_CHANGED") {
@@ -357,9 +347,7 @@ async function processStatusEvent(event) {
   }
 }
 
-// --------------------------------------------------
 // SQS HANDLER
-// --------------------------------------------------
 
 export async function handler(event) {
   await initialize();

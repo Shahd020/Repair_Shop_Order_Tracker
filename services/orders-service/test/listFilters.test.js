@@ -1,10 +1,10 @@
-// Tests for the GET /api/orders filter builder — run from the repo root with:  node --test
+// Tests for the GET /api/orders filter builder - run from the repo root with:  node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildListFilters, escapeLike } = require('../services/orders.service');
 const { CLOSED_STATUSES } = require('../../shared/statusRules');
 
-test('no filters → no WHERE, only the closed-status list as $1', () => {
+test('no filters -> no WHERE, only the closed-status list as $1', () => {
   const { where, params } = buildListFilters({});
   assert.equal(where, '');
   assert.deepEqual(params, [CLOSED_STATUSES]);
@@ -22,7 +22,7 @@ test('overdue true / false', () => {
   assert.equal(buildListFilters({ overdue: undefined }).where, '');
 });
 
-test('search: one placeholder used for 5 columns, wrapped in %…%', () => {
+test('search: one placeholder used for 5 columns, wrapped in %...%', () => {
   const { where, params } = buildListFilters({ search: 'iphone' });
   assert.equal(params[1], '%iphone%');
   assert.equal((where.match(/\$2/g) || []).length, 5);

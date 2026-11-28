@@ -1,10 +1,8 @@
-// =====================================================================
-// Role checks — shared by every service (Team 02)
+// Role checks - shared by every service (Team 02)
 // Use AFTER requireAuth (it needs req.user):
 //   router.get('/', requireAuth, requireRole('admin', 'technician'), asyncHandler(controller.list));
 //   router.post('/', requireAuth, requireRole('admin'), ...);
-// Logged in but wrong role → 403. Not logged in → 401.
-// =====================================================================
+// Logged in but wrong role -> 403. Not logged in -> 401.
 const { unauthorized, forbidden } = require('./errors');
 
 const ROLES = Object.freeze({ ADMIN: 'admin', TECHNICIAN: 'technician' });

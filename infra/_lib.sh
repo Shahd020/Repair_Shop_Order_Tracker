@@ -24,8 +24,8 @@ awsl() {
 # The repo's .env (works whichever folder you run from).
 FLOCI_ENV_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.env"
 
-# env_value KEY → that key's value from .env, without surrounding quotes ("" if missing).
-# Prints only to stdout so callers can capture it — never echo secrets to the terminal.
+# env_value KEY -> that key's value from .env, without surrounding quotes ("" if missing).
+# Prints only to stdout so callers can capture it - never echo secrets to the terminal.
 env_value() {
     [[ -f "$FLOCI_ENV_FILE" ]] || return 0
     node -e '
@@ -46,9 +46,9 @@ _floci_find_aws() {
     command -v aws >/dev/null 2>&1 && return 0
 
     if [[ -n "${LOCALAPPDATA:-}" ]] && command -v cygpath >/dev/null 2>&1; then
-        candidates+=("$(cygpath -u "$LOCALAPPDATA")/Programs/Amazon/AWSCLIV2")   # per-user install
+        candidates+=("$(cygpath -u "$LOCALAPPDATA")/Programs/Amazon/AWSCLIV2") # per-user install
     fi
-    candidates+=("/c/Program Files/Amazon/AWSCLIV2")                             # all-users install
+    candidates+=("/c/Program Files/Amazon/AWSCLIV2") # all-users install
 
     for dir in "${candidates[@]}"; do
         if [[ -f "$dir/aws.exe" || -f "$dir/aws" ]]; then
@@ -60,7 +60,7 @@ _floci_find_aws() {
 }
 
 if ! _floci_find_aws; then
-    echo "AWS CLI v2 is not installed — see the Lab 7 installation guide" >&2
+    echo "AWS CLI v2 is not installed - see the Lab 7 installation guide" >&2
     unset -f _floci_find_aws
     return 1
 fi

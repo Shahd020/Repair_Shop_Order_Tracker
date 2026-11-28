@@ -1,6 +1,4 @@
--- =====================================================================
--- !!!  DEV ONLY — DELETES ALL DATA  !!!
--- =====================================================================
+-- !!!  DEV ONLY - DELETES ALL DATA  !!!
 -- Drops every table so schema.sql can recreate them with the latest
 -- changes (CREATE TABLE IF NOT EXISTS never changes an existing table).
 -- NEVER run this on a database with real customer data.
@@ -8,7 +6,6 @@
 -- Use:  node database/run-sql.js database/reset.sql --yes
 --       node database/run-sql.js database/schema.sql
 --       node database/run-sql.js database/seed.sql
--- =====================================================================
 
 -- Children first, then parents (CASCADE also removes their indexes and constraints).
 DROP TABLE IF EXISTS ratings CASCADE;

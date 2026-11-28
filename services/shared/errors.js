@@ -1,35 +1,33 @@
-// =====================================================================
-// Shared error handling — used by every service (Team 02)
+// Shared error handling - used by every service (Team 02)
 //
 // Every error the API sends has ONE shape (module rule 3):
 //   { "error": { "code": "VALIDATION_ERROR", "message": "...", "field": "serial_number" } }
-// "field" is optional — only on 400s about one input, so the frontend can show the
+// "field" is optional - only on 400s about one input, so the frontend can show the
 // message next to that input (team decision). Stack traces are never sent to the client.
 //
 // How to use in a service:
 //   const { badRequest, notFound, asyncHandler, notFoundHandler, errorHandler } = require('../shared/errors');
 //   throw badRequest('Serial number is required.', 'serial_number');   // anywhere in a request
 //   app.use(notFoundHandler); app.use(errorHandler);                    // LAST lines of app.js
-// =====================================================================
 
 // Error codes shared by all services. Services may add their own specific 409 codes
-// (e.g. AT_CAPACITY, NO_TECHNICIAN_AVAILABLE) — write them in UPPER_SNAKE_CASE.
+// (e.g. AT_CAPACITY, NO_TECHNICIAN_AVAILABLE) - write them in UPPER_SNAKE_CASE.
 const CODES = {
-  VALIDATION_ERROR: 'VALIDATION_ERROR',           // 400 bad input
-  INVALID_JSON: 'INVALID_JSON',                   // 400 body is not valid JSON
-  INVALID_TRANSITION: 'INVALID_TRANSITION',       // 400 status move not allowed (statusRules.js)
-  UNAUTHORIZED: 'UNAUTHORIZED',                   // 401 not logged in / bad or expired token
-  FORBIDDEN: 'FORBIDDEN',                         // 403 logged in, but wrong role / not your data
-  NOT_FOUND: 'NOT_FOUND',                         // 404
-  CONFLICT: 'CONFLICT',                           // 409 generic conflict
+  VALIDATION_ERROR: 'VALIDATION_ERROR', // 400 bad input
+  INVALID_JSON: 'INVALID_JSON', // 400 body is not valid JSON
+  INVALID_TRANSITION: 'INVALID_TRANSITION', // 400 status move not allowed (statusRules.js)
+  UNAUTHORIZED: 'UNAUTHORIZED', // 401 not logged in / bad or expired token
+  FORBIDDEN: 'FORBIDDEN', // 403 logged in, but wrong role / not your data
+  NOT_FOUND: 'NOT_FOUND', // 404
+  CONFLICT: 'CONFLICT', // 409 generic conflict
   UNSUPPORTED_MEDIA_TYPE: 'UNSUPPORTED_MEDIA_TYPE', // 415 wrong Content-Type / file type
-  RATE_LIMITED: 'RATE_LIMITED',                   // 429
-  INTERNAL_ERROR: 'INTERNAL_ERROR',               // 500
+  RATE_LIMITED: 'RATE_LIMITED', // 429
+  INTERNAL_ERROR: 'INTERNAL_ERROR', // 500
 };
 
 /**
  * An error we EXPECT and want to send to the client as-is.
- * Anything that is not an AppError is treated as a bug → 500 with a generic message.
+ * Anything that is not an AppError is treated as a bug -> 500 with a generic message.
  */
 class AppError extends Error {
   constructor(status, code, message, field) {
@@ -41,7 +39,7 @@ class AppError extends Error {
   }
 }
 
-// ---------- Shortcuts: one per status code we use ----------
+// Shortcuts: one per status code we use
 const badRequest = (message, field) => new AppError(400, CODES.VALIDATION_ERROR, message, field);
 const invalidTransition = (from, to) =>
   new AppError(400, CODES.INVALID_TRANSITION, `An order can't move from "${from}" to "${to}".`);
@@ -61,20 +59,20 @@ function errorBody(code, message, field) {
 }
 
 /**
- * Express 4 does NOT catch errors thrown inside async functions — the request would hang.
+ * Express 4 does NOT catch errors thrown inside async functions - the request would hang.
  * Wrap every async controller:  router.post('/', asyncHandler(controller.create));
- * Any rejected promise is passed to next(err) → errorHandler.
+ * Any rejected promise is passed to next(err) -> errorHandler.
  */
 const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-/** Unknown route → 404 in our format (instead of Express's default HTML page). */
+/** Unknown route -> 404 in our format (instead of Express's default HTML page). */
 function notFoundHandler(req, res) {
   res.status(404).json(errorBody(CODES.NOT_FOUND, `No route for ${req.method} ${req.path}.`));
 }
 
 /**
  * The ONE place an error becomes a response. Express knows it is an error handler
- * because it has 4 parameters (err, req, res, next) — keep all four.
+ * because it has 4 parameters (err, req, res, next) - keep all four.
  */
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
@@ -85,11 +83,11 @@ function errorHandler(err, req, res, next) {
     return res.status(err.status).json(errorBody(err.code, err.message, err.field));
   }
 
-  // 2. Errors from express.json() (the body parser) — the client sent a bad body.
+  // 2. Errors from express.json() (the body parser) - the client sent a bad body.
   switch (err.type) {
     case 'entity.parse.failed':
       return res.status(400).json(errorBody(CODES.INVALID_JSON, 'The request body is not valid JSON.'));
-    case 'entity.too.large': // 413 is not in our allowed status list → 400 with a clear message
+    case 'entity.too.large': // 413 is not in our allowed status list -> 400 with a clear message
       return res.status(400).json(errorBody(CODES.VALIDATION_ERROR, 'The request body is too large.'));
     case 'encoding.unsupported':
     case 'charset.unsupported':
@@ -99,7 +97,7 @@ function errorHandler(err, req, res, next) {
   }
 
   // 3. Anything else is a bug or an outage (DB down, typo...). Log details on the SERVER
-  //    (→ CloudWatch Logs on Lambda) but send the client only a generic message.
+  //    (-> CloudWatch Logs on Lambda) but send the client only a generic message.
   console.error(JSON.stringify({
     level: 'error',
     method: req.method,

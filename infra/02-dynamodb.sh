@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates the DynamoDB tables:
-#   technician-stats  PK technician_id (Number — our database ids are integers)  (Service 3)
+#   technician-stats  PK technician_id (Number - our database ids are integers)  (Service 3)
 #   rate-limits       PK key (String, e.g. "1.2.3.4#/api/tracking"), TTL on expires_at  (Service 2)
 
 set -euo pipefail
@@ -16,7 +16,7 @@ create_stats_table() {
     awsl dynamodb wait table-exists --table-name technician-stats
 }
 
-# ---------- technician-stats ----------
+# technician-stats
 if awsl dynamodb describe-table --table-name technician-stats >/dev/null 2>&1; then
     KEY_TYPE=$(awsl dynamodb describe-table --table-name technician-stats \
         --query "Table.AttributeDefinitions[?AttributeName=='technician_id'].AttributeType | [0]" \
@@ -28,7 +28,7 @@ if awsl dynamodb describe-table --table-name technician-stats >/dev/null 2>&1; t
         # Old version of this script made the key a String. Fix it only if no data would be lost.
         ITEMS=$(awsl dynamodb scan --table-name technician-stats --select COUNT --query Count --output text)
         if [[ "$ITEMS" == "0" ]]; then
-            echo "DynamoDB technician-stats: key type was $KEY_TYPE and the table is empty — recreating with N"
+            echo "DynamoDB technician-stats: key type was $KEY_TYPE and the table is empty - recreating with N"
             awsl dynamodb delete-table --table-name technician-stats >/dev/null
             awsl dynamodb wait table-not-exists --table-name technician-stats
             create_stats_table
@@ -46,7 +46,7 @@ else
     echo "DynamoDB technician-stats: created (key technician_id: N)"
 fi
 
-# ---------- rate-limits ----------
+# rate-limits
 if awsl dynamodb describe-table --table-name rate-limits >/dev/null 2>&1; then
     echo "DynamoDB rate-limits: already exists"
 else

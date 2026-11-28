@@ -1,21 +1,19 @@
-// =====================================================================
-// Order events → SNS topic "order-events" (Team 02)
-// Contract: docs/events.md. Consumed by send-notification (Service 2) via SQS.
+// Order events -> SNS topic "order-events" (Team 02)
+// Consumed by send-notification (Service 2) via SQS.
 //
-//   const change = await applyStatusChange({ … });   // committed in the database
+//   const change = await applyStatusChange({ ... });   // committed in the database
 //   await publishOrderEvent(change);                   // THEN tell everyone
 //
 // Publish AFTER the commit, never inside the transaction: if we published first and the
 // commit then failed, the customer would get an email about a change that never happened.
 //
-// If publishing fails we LOG it and return { published: false } — we do NOT throw:
+// If publishing fails we LOG it and return { published: false } - we do NOT throw:
 //   - the status change is already saved (the database is the source of truth);
 //   - throwing would show the user "failed" for something that succeeded, and their retry
 //     would get 400 INVALID_TRANSITION because the order already moved;
 //   - the failure is visible in the logs (CloudWatch on Lambda).
-// (Fully robust alternative for later: an "outbox" table written in the same transaction
+// (A safer option for later: an "outbox" table written in the same transaction
 //  and published by a background job.)
-// =====================================================================
 const crypto = require('node:crypto');
 const { SNSClient, PublishCommand } = require('@aws-sdk/client-sns');
 
@@ -40,19 +38,19 @@ function getClient() {
 const toIso = (value) => (value instanceof Date ? value.toISOString() : new Date(value).toISOString());
 
 /**
- * The event exactly as documented in docs/events.md.
+ * Builds the event message.
  * change = what applyStatusChange returned: { order, fromStatus, toStatus, changedAt, changedBy }
  */
 function buildOrderEvent(change) {
   return {
     type: EVENT_TYPE,
-    eventId: crypto.randomUUID(),   // lets the consumer ignore a duplicate delivery
+    eventId: crypto.randomUUID(), // lets the consumer ignore a duplicate delivery
     orderId: change.order.id,
     trackingCode: change.order.tracking_code,
     fromStatus: change.fromStatus,
     toStatus: change.toStatus,
     changedAt: toIso(change.changedAt),
-    changedBy: change.changedBy,    // users.id, or null = the customer (portal)
+    changedBy: change.changedBy, // users.id, or null = the customer (portal)
   };
 }
 
@@ -76,9 +74,9 @@ async function publishOrderEvent(change, { client } = {}) {
     return { published: true, messageId: result.MessageId, event };
   } catch (err) {
     // Network errors from the AWS SDK can have an EMPTY message (e.g. connection refused),
-    // so fall back to the error code/name — otherwise the log line says nothing.
+    // so fall back to the error code/name - otherwise the log line says nothing.
     const reason = err.message || err.code || err.name || 'unknown error';
-    // One JSON line → easy to find in CloudWatch. No secrets in it.
+    // One JSON line -> easy to find in CloudWatch. No secrets in it.
     console.error(JSON.stringify({
       level: 'error',
       msg: 'ORDER_EVENT_PUBLISH_FAILED',

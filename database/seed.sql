@@ -1,45 +1,41 @@
--- =====================================================
--- REPAIR SHOP ORDER TRACKER — SEED DATA (Team 02)
+-- REPAIR SHOP ORDER TRACKER - SEED DATA (Team 02)
 -- Original seed: Jomana Hany (PR #2). Review fixes: Shahd (RS- codes, due dates
 -- from priority, full status paths, quote maths, warranty pair, notifications).
 -- Safe to re-run: every insert skips rows that already exist.
--- Dates are relative to NOW(), so overdue/reminder states drift over the days —
--- re-run reset.sql → schema.sql → seed.sql before a demo.
+-- Dates are relative to NOW(), so overdue/reminder states drift over the days -
+-- re-run reset.sql -> schema.sql -> seed.sql before a demo.
 --
 -- LOGINS: 5 staff accounts, all with the same test password (ask the team
--- privately — it is NOT written in any file).
+-- privately - it is NOT written in any file).
 --   admin@repairshop.test           admin
 --   ahmed.phone@repairshop.test     phone    max 2  available   (AT CAPACITY: 2/2)
 --   omar.laptop@repairshop.test     laptop   max 4  available   (3/4)
 --   youssef.tablet@repairshop.test  tablet   max 4  UNAVAILABLE (0 active)
 --   karim.console@repairshop.test   console  max 3  available   (1/3)
--- Customers' phones are 0101000000N → tracking needs the last 4 digits, e.g. "0001".
+-- Customers' phones are 0101000000N -> tracking needs the last 4 digits, e.g. "0001".
 --
--- TEST SCENARIOS (old code → new code)
---   REP-1001 → RS-7K4Q9P  collected 2 days ago, SN-PHONE-001, no rating yet  (warranty source; rate it)
---   REP-1002 → RS-P2VW6D  in_repair, phone (Ahmed)
---   REP-1003 → RS-3MX8TQ  awaiting_approval, quote 1,710.00 > estimate 1,500.00 (exceeds) — approve/reject test
---   REP-1004 → RS-9HJ3LC  OVERDUE: in_repair, Medium, created 6 days ago → due 2 days ago
---   REP-1005 → RS-QW4N7E  returned_unrepaired (from diagnosing)
---   REP-1006 → RS-T6B2KD  cancelled (from received)
---   REP-1007 → RS-H8N3RW  ready_for_pickup for 4 days → FIRST pickup reminder (> 3 days)
---   REP-1008 → RS-4ZC7MV  collected on time, rated 5 (Omar) — "already rated" 409 test
---   REP-1009 → RS-K2X9PB  received, tablet, unassigned → NO_TECHNICIAN_AVAILABLE (Youssef unavailable)
---   REP-1010 → RS-W5G8DT  diagnosing, console (Karim) — create-a-quote test
---   REP-1011 → RS-M3R6YH  WARRANTY: same customer + serial as RS-7K4Q9P, created after it was
---                          collected, is_warranty = true; unassigned phone → Ahmed AT_CAPACITY
---   REP-1012 → RS-B7F4NQ  ready_for_pickup for 8 days → SECOND reminder + possibly_abandoned.
+-- TEST SCENARIOS (old code -> new code)
+--   REP-1001 -> RS-7K4Q9P  collected 2 days ago, SN-PHONE-001, no rating yet  (warranty source; rate it)
+--   REP-1002 -> RS-P2VW6D  in_repair, phone (Ahmed)
+--   REP-1003 -> RS-3MX8TQ  awaiting_approval, quote 1,710.00 > estimate 1,500.00 (exceeds) - approve/reject test
+--   REP-1004 -> RS-9HJ3LC  OVERDUE: in_repair, Medium, created 6 days ago -> due 2 days ago
+--   REP-1005 -> RS-QW4N7E  returned_unrepaired (from diagnosing)
+--   REP-1006 -> RS-T6B2KD  cancelled (from received)
+--   REP-1007 -> RS-H8N3RW  ready_for_pickup for 4 days -> FIRST pickup reminder (> 3 days)
+--   REP-1008 -> RS-4ZC7MV  collected on time, rated 5 (Omar) - "already rated" 409 test
+--   REP-1009 -> RS-K2X9PB  received, tablet, unassigned -> NO_TECHNICIAN_AVAILABLE (Youssef unavailable)
+--   REP-1010 -> RS-W5G8DT  diagnosing, console (Karim) - create-a-quote test
+--   REP-1011 -> RS-M3R6YH  WARRANTY: same customer + serial as RS-7K4Q9P, created after it was
+--                          collected, is_warranty = true; unassigned phone -> Ahmed AT_CAPACITY
+--   REP-1012 -> RS-B7F4NQ  ready_for_pickup for 8 days -> SECOND reminder + possibly_abandoned.
 --                          Also overdue (any device waiting 8 days is past its due date).
---   New order via API with serial SN-PHONE-001 → warranty detected (collected 2 days ago).
+--   New order via API with serial SN-PHONE-001 -> warranty detected (collected 2 days ago).
 --   Notifications: one sent (RS-3MX8TQ quote_ready), one failed after 3 attempts
 --   (RS-H8N3RW ready_for_pickup), one queued (RS-QW4N7E returned_unrepaired).
--- =====================================================
 
 BEGIN;
 
--- =====================================================
 -- 1. ADMINISTRATOR + 4 TECHNICIANS (same bcrypt hash = same test password)
--- =====================================================
 INSERT INTO users (name, email, password_hash, role)
 VALUES
     ('System Administrator', 'admin@repairshop.test',
@@ -55,9 +51,7 @@ VALUES
 ON CONFLICT (email) DO NOTHING;
 
 
--- =====================================================
 -- 2. TECHNICIAN PROFILES
--- =====================================================
 INSERT INTO technicians (user_id, specialization, max_active_jobs, is_available)
 SELECT u.id, v.specialization, v.max_active_jobs, v.is_available
 FROM (
@@ -71,9 +65,7 @@ JOIN users u ON u.email = v.email
 ON CONFLICT (user_id) DO NOTHING;
 
 
--- =====================================================
 -- 3. CUSTOMERS
--- =====================================================
 INSERT INTO customers (name, phone, email)
 SELECT v.name, v.phone, v.email
 FROM (
@@ -88,14 +80,12 @@ FROM (
 WHERE NOT EXISTS (SELECT 1 FROM customers c WHERE c.phone = v.phone);
 
 
--- =====================================================
--- 4. THE ORDER LIST (one place) — everything below is calculated from it
+-- 4. THE ORDER LIST (one place) - everything below is calculated from it
 --    created_ago      = how long ago the order was created
 --    last_change_ago  = how long ago it reached its CURRENT status
 --                       (= collected_at for collected orders)
 --    parts / hours    = quote input (NULL = no quote); labour rate 150 EGP/h,
 --                       0 for warranty orders; VAT 14%
--- =====================================================
 CREATE TEMP TABLE seed_orders (
     seq INTEGER,
     tracking_code TEXT,
@@ -154,10 +144,8 @@ INSERT INTO seed_orders VALUES
      INTERVAL '10 days', INTERVAL '8 days', 1100.00, 2.00);
 
 
--- =====================================================
 -- 5. REPAIR ORDERS
 --    due_at = created_at + 2 days (High) / 4 (Medium) / 7 (Low)
--- =====================================================
 INSERT INTO repair_orders (
     tracking_code, customer_id, technician_id, device_type, device_model,
     serial_number, issue_description, priority, status, initial_estimate,
@@ -192,13 +180,11 @@ WHERE NOT EXISTS (
 ORDER BY so.seq;
 
 
--- =====================================================
--- 6. STATUS HISTORY — the FULL path to each order's current status
+-- 6. STATUS HISTORY - the FULL path to each order's current status
 --    (only moves allowed by services/shared/statusRules.js).
 --    Steps are evenly spaced from created_at to the time of the current status.
 --    First step by the admin (who registered it); later steps by the assigned
 --    technician, or the admin when nobody is assigned.
--- =====================================================
 WITH paths(status, path) AS (
     VALUES
         ('received',            ARRAY['received']),
@@ -214,7 +200,7 @@ INSERT INTO status_history (order_id, changed_by, from_status, to_status, change
 SELECT
     ro.id,
     CASE WHEN s.i = 1 OR tech_user.id IS NULL THEN admin_user.id ELSE tech_user.id END,
-    p.path[s.i - 1],                      -- NULL for the first step
+    p.path[s.i - 1], -- NULL for the first step
     p.path[s.i],
     CASE
         WHEN cardinality(p.path) = 1 THEN ro.created_at
@@ -231,18 +217,16 @@ WHERE NOT EXISTS (SELECT 1 FROM status_history sh WHERE sh.order_id = ro.id)
 ORDER BY so.seq, s.i;
 
 
--- =====================================================
--- 7. QUOTES — for every order that reached awaiting_approval
+-- 7. QUOTES - for every order that reached awaiting_approval
 --    labour_rate = 150 EGP/h (0 for warranty), tax = 14% of (parts + labour)
 --    pending while awaiting_approval; approved (at the in_repair step) otherwise
--- =====================================================
 INSERT INTO quotes (
     order_id, diagnosis, parts_cost, labour_hours, labour_rate,
     tax, total, exceeds_estimate, decision, decided_at
 )
 SELECT
     ro.id,
-    'Diagnosis: ' || so.issue_description || ' — parts replaced and tested',
+    'Diagnosis: ' || so.issue_description || ' - parts replaced and tested',
     so.parts,
     so.hours,
     r.rate,
@@ -261,9 +245,7 @@ WHERE so.parts IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM quotes existing WHERE existing.order_id = ro.id);
 
 
--- =====================================================
--- 8. RATINGS — RS-4ZC7MV (collected) rated 5 for its technician
--- =====================================================
+-- 8. RATINGS - RS-4ZC7MV (collected) rated 5 for its technician
 INSERT INTO ratings (order_id, technician_id, score, comment, created_at)
 SELECT ro.id, ro.technician_id, 5,
        'Excellent service. The repair was completed successfully.',
@@ -275,10 +257,8 @@ WHERE ro.tracking_code = 'RS-4ZC7MV'
   AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.order_id = ro.id);
 
 
--- =====================================================
--- 9. NOTIFICATIONS — one sent, one failed (3 attempts), one queued
+-- 9. NOTIFICATIONS - one sent, one failed (3 attempts), one queued
 --    Created at the moment the order reached that status.
--- =====================================================
 INSERT INTO notifications (order_id, type, recipient_email, status, attempts, last_error, sent_at, created_at)
 SELECT ro.id, v.type, c.email, v.status, v.attempts, v.last_error,
        CASE WHEN v.status = 'sent' THEN sh.changed_at + INTERVAL '1 minute' END,

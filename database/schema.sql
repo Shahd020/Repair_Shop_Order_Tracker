@@ -1,5 +1,4 @@
 
--- =====================================================
 -- REPAIR SHOP ORDER TRACKER
 -- Team 02 - Shared Database Schema
 -- PostgreSQL / Neon
@@ -7,12 +6,9 @@
 -- (Neon returns BIGINT to JavaScript as strings), RS- tracking code format,
 -- fixed device types, possibly_abandoned, notifications.created_at,
 -- device_photos index. To apply changes to existing tables run reset.sql first.
--- =====================================================
 
--- =====================================================
 -- 1. USERS
 -- Stores administrator and technician login accounts
--- =====================================================
 
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -25,10 +21,8 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 
--- =====================================================
 -- 2. CUSTOMERS
 -- Stores customer contact information
--- =====================================================
 
 CREATE TABLE IF NOT EXISTS customers (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -39,10 +33,8 @@ CREATE TABLE IF NOT EXISTS customers (
 );
 
 
--- =====================================================
 -- 3. TECHNICIANS
 -- Each technician is linked to one user account
--- =====================================================
 
 CREATE TABLE IF NOT EXISTS technicians (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -60,10 +52,8 @@ CREATE TABLE IF NOT EXISTS technicians (
 );
 
 
--- =====================================================
 -- 4. REPAIR ORDERS
 -- Stores customer repair requests and assignments
--- =====================================================
 
 CREATE TABLE IF NOT EXISTS repair_orders (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -97,7 +87,7 @@ CREATE TABLE IF NOT EXISTS repair_orders (
     due_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     collected_at TIMESTAMPTZ,
-    -- set by the pickup-reminders job when a device waits > 7 days (Service 2)
+    -- true when a ready device has waited more than 7 days for pickup (Service 2)
     possibly_abandoned BOOLEAN NOT NULL DEFAULT FALSE,
 
     CONSTRAINT fk_orders_customer
@@ -112,10 +102,8 @@ CREATE TABLE IF NOT EXISTS repair_orders (
 );
 
 
--- =====================================================
 -- 5. STATUS HISTORY
 -- Records every repair order status change
--- =====================================================
 
 CREATE TABLE IF NOT EXISTS status_history (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -157,10 +145,8 @@ CREATE TABLE IF NOT EXISTS status_history (
 );
 
 
--- =====================================================
 -- 6. QUOTES
 -- Stores diagnosis and repair cost quotations
--- =====================================================
 
 CREATE TABLE IF NOT EXISTS quotes (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -188,10 +174,8 @@ CREATE TABLE IF NOT EXISTS quotes (
 );
 
 
--- =====================================================
 -- 7. DEVICE PHOTOS
 -- Stores references to photos held in AWS S3
--- =====================================================
 
 CREATE TABLE IF NOT EXISTS device_photos (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -213,10 +197,8 @@ CREATE TABLE IF NOT EXISTS device_photos (
 );
 
 
--- =====================================================
 -- 8. NOTIFICATIONS
 -- Tracks notification delivery attempts and results
--- =====================================================
 
 CREATE TABLE IF NOT EXISTS notifications (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -238,10 +220,8 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 
 
--- =====================================================
 -- 9. RATINGS
 -- Stores customer ratings for technicians
--- =====================================================
 
 CREATE TABLE IF NOT EXISTS ratings (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -264,10 +244,8 @@ CREATE TABLE IF NOT EXISTS ratings (
 );
 
 
--- =====================================================
 -- INDEXES
 -- Improve frequently used database searches
--- =====================================================
 
 
 
@@ -296,6 +274,4 @@ CREATE INDEX IF NOT EXISTS idx_notifications_order_id
 CREATE INDEX IF NOT EXISTS idx_ratings_technician_id
     ON ratings(technician_id);
 
--- =====================================================
 -- END OF SCHEMA
--- =====================================================

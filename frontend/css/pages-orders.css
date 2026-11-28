@@ -1,7 +1,7 @@
-/* Page-specific styles for the orders screens — owner: Shahd (Service 1).
+/* Page-specific styles for the orders screens - owner: Shahd (Service 1).
    Shared components belong in components.css (change those by pull request only). */
 
-/* ---------- Staff login (index.html) ---------- */
+/* Staff login (index.html) */
 /* One narrow column near the top of the page: the form is the only thing on the screen.
    Text stays left-aligned inside it (no "everything centered" look). */
 .login-body {
@@ -25,9 +25,9 @@
 #login-message:not(:empty) { margin-bottom: var(--s4); }
 .login .btn.block { margin-top: var(--s2); }
 
-/* ---------- Admin · Repair orders (admin/orders.html) ---------- */
+/* Admin - Repair orders (admin/orders.html) */
 
-/* Summary strip: one bordered row of counts — denser than the Performance stat tiles. */
+/* Summary strip: one bordered row of counts - denser than the Performance stat tiles. */
 .summary {
   display: grid; grid-template-columns: repeat(4, 1fr);
   margin-bottom: var(--s4);
@@ -76,7 +76,7 @@
 .form-grid .span-2 { grid-column: 1 / -1; }
 .order-dialog .btn-row { margin-top: var(--s2); }
 
-/* ---------- Order detail (admin/order.html) ---------- */
+/* Order detail (admin/order.html) */
 .back-link {
   display: inline-flex; align-items: center; gap: var(--s1); margin-bottom: var(--s3);
   color: var(--ink-2); font-size: var(--fs-meta); font-weight: 500; text-decoration: none;

@@ -1,5 +1,4 @@
-// =====================================================================
-// Order detail (owner: Shahd, Service 1) — frontend/admin/order.html?id=<id>
+// Order detail (owner: Shahd, Service 1) - frontend/admin/order.html?id=<id>
 // Admin and technician. The API decides what each may do; this page only hides
 // buttons that would certainly be refused.
 //   GET   /api/orders/:id          order + statusHistory + quote + nextStatuses
@@ -7,7 +6,6 @@
 //   POST  /api/orders/:id/quote    quote form (status diagnosing, no quote yet)
 //   Service 3 (admin): suggestion, technician list, PUT /api/assignments/:orderId
 // All backend text goes on the page via el()/textContent (never innerHTML).
-// =====================================================================
 import { api } from './api.js';
 import { requireStaff, mountSidebar, homeFor } from './layout.js';
 import {
@@ -28,8 +26,8 @@ const root = document.getElementById('order-root');
 const pageMessage = document.getElementById('page-message');
 const $ = (id) => document.getElementById(id);
 
-// ---------- Access ----------
-const user = requireStaff(['admin', 'technician']); // logged out → login
+// Access
+const user = requireStaff(['admin', 'technician']); // logged out -> login
 const isAdmin = user && user.role === 'admin';
 if (user) {
   mountSidebar(isAdmin ? 'orders' : 'jobs', user);
@@ -40,7 +38,7 @@ if (user) {
 
 const orderId = new URLSearchParams(window.location.search).get('id');
 
-// ---------- Small helpers ----------
+// Small helpers
 
 function relativeTime(iso) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -75,7 +73,7 @@ function canChange(order) {
   return Boolean(order.technician && user.technicianId && order.technician.id === user.technicianId);
 }
 
-// ---------- Header ----------
+// Header
 
 function header(order) {
   const copyBtn = el('button', { className: 'btn ghost sm copy-btn', type: 'button', 'aria-label': `Copy tracking code ${order.trackingCode}` },
@@ -109,7 +107,7 @@ function header(order) {
   );
 }
 
-// ---------- Customer + device ----------
+// Customer + device
 
 function customerPanel(c) {
   return panel('Customer', details([
@@ -130,7 +128,7 @@ function devicePanel(order) {
   ]));
 }
 
-// ---------- Quote ----------
+// Quote
 
 const DECISIONS = {
   pending: { status: 'awaiting_approval', label: 'Waiting for the customer' },
@@ -205,12 +203,12 @@ function quoteForm(order) {
   return panel('Create quote', form);
 }
 
-// ---------- Actions ----------
+// Actions
 
 function actionsPanel(order) {
   const moves = (order.nextStatuses || [])
-    .filter((s) => s !== 'awaiting_approval')            // only via a quote
-    .filter((s) => isAdmin || s !== 'cancelled');        // cancelling is admin-only
+    .filter((s) => s !== 'awaiting_approval') // only via a quote
+    .filter((s) => isAdmin || s !== 'cancelled'); // cancelling is admin-only
   const forward = moves.filter((s) => !CONFIRM_MOVES[s]);
   const stops = moves.filter((s) => CONFIRM_MOVES[s]);
   const allowed = canChange(order);
@@ -257,11 +255,11 @@ function actionsPanel(order) {
   return box;
 }
 
-// ---------- Assignment (admin only; Service 3 API, port 3003 locally via config.js) ----------
+// Assignment (admin only; Service 3 API, port 3003 locally via config.js)
 //   GET /api/assignments/suggestion?orderId=   GET /api/technicians   PUT /api/assignments/:orderId
 
 const CLOSED = ['collected', 'cancelled', 'returned_unrepaired'];
-// 409 codes from docs/api-contract-technicians.md → plain words (the API message is shown under it).
+// 409 codes from the technicians API -> plain words (the API message is shown under it).
 const ASSIGN_ERRORS = {
   AT_CAPACITY: 'This technician is at full capacity',
   TECHNICIAN_UNAVAILABLE: 'This technician is marked unavailable',
@@ -360,7 +358,7 @@ function assignmentPanel(order) {
     message);
 }
 
-// ---------- Timeline ----------
+// Timeline
 
 function timelinePanel(order) {
   const items = (order.statusHistory || []).map((h) => el('li', {},
@@ -372,7 +370,7 @@ function timelinePanel(order) {
     : el('p', { className: 'muted small' }, 'No status changes yet.'));
 }
 
-// ---------- Page ----------
+// Page
 
 function render(order) {
   document.title = `${order.trackingCode} · Repair Shop`;

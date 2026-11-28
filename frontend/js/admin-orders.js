@@ -1,10 +1,8 @@
-// =====================================================================
-// Admin · Repair orders (owner: Shahd, Service 1) — frontend/admin/orders.html
+// Admin - Repair orders (owner: Shahd, Service 1) - frontend/admin/orders.html
 //   GET  /api/orders?status=&priority=&overdue=&search=   list + summary
 //   POST /api/orders                                       "New order" dialog
 // Filters live in the page URL (?status=in_repair&overdue=true) so refresh/back keep them.
 // All backend text goes on the page via el()/textContent (never innerHTML).
-// =====================================================================
 import { api } from './api.js';
 import { initStaffPage, setNavCount } from './layout.js';
 import {
@@ -26,7 +24,7 @@ const filtersForm = $('filters');
 const tbody = $('orders-body');
 const pageMessage = $('page-message');
 
-// ---------- Filters ⇄ URL ----------
+// Filters <-> URL
 
 /** Read filters from the URL, keeping only values the API accepts (a bad link must not cause a 400). */
 function filtersFromUrl() {
@@ -70,7 +68,7 @@ function toQuery(f) {
 
 const hasFilters = (f) => Boolean(f.status || f.priority || f.overdue || f.search);
 
-// ---------- Table ----------
+// Table
 
 /** Whole days late (at least 1 once the due time has passed). */
 function daysLate(dueAt) {
@@ -105,7 +103,7 @@ function orderRow(order) {
   );
 }
 
-// Row click → detail page (ignore clicks that select text or hit the link itself).
+// Row click -> detail page (ignore clicks that select text or hit the link itself).
 tbody.addEventListener('click', (e) => {
   const row = e.target.closest('tr[data-href]');
   if (!row || e.target.closest('a') || window.getSelection().toString()) return;
@@ -113,7 +111,7 @@ tbody.addEventListener('click', (e) => {
   else window.location.assign(row.dataset.href);
 });
 
-// ---------- Summary ----------
+// Summary
 
 function renderSummary(summary, shown) {
   const s = summary || {};
@@ -128,7 +126,7 @@ function renderSummary(summary, shown) {
   setNavCount('orders', s.open);
 }
 
-// ---------- Loading the list ----------
+// Loading the list
 
 let requestSeq = 0; // only the newest request may draw the table (typing fast fires several)
 
@@ -176,7 +174,7 @@ function clearFilters() {
   $('f-search').focus();
 }
 
-// ---------- New order dialog ----------
+// New order dialog
 
 const dialog = $('order-dialog');
 const form = $('order-form');
@@ -254,12 +252,12 @@ form.addEventListener('submit', async (e) => {
     if (order.isWarranty) box.querySelector('b').append(' ', warrantyBadge(true));
     loadOrders();
   } catch (err) {
-    // 400 with field → message under that input (names match the API); anything else → toast.
+    // 400 with field -> message under that input (names match the API); anything else -> toast.
     showApiError(err, { form });
   }
 });
 
-// ---------- Start ----------
+// Start
 
 if (user) {
   fillForm(filtersFromUrl());

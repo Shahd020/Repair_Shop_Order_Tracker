@@ -1,5 +1,5 @@
-// Quote calculation (Service 1). Pure function → unit-tested without a database.
-//   total = parts + labour_hours × LABOUR_RATE + VAT
+// Quote calculation (Service 1). Pure function -> unit-tested without a database.
+//   total = parts + labour_hours x LABOUR_RATE + VAT
 //   LABOUR_RATE = 150 EGP/h and VAT = 14% (project spec), overridable by config (env).
 //   Warranty repairs: labour is free (rate 0), parts are still charged.
 // Money is calculated in whole PIASTRES (1/100 EGP) so floating-point errors like

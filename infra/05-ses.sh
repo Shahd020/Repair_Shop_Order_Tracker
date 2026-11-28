@@ -5,7 +5,7 @@ set -euo pipefail
 
 source "$(dirname "$0")/_lib.sh" || exit 1
 
-SES_FROM_EMAIL="$(env_value SES_FROM_EMAIL)"   # quotes around the value are removed by env_value
+SES_FROM_EMAIL="$(env_value SES_FROM_EMAIL)" # quotes around the value are removed by env_value
 
 if [[ -z "$SES_FROM_EMAIL" ]]; then
     echo "ERROR: fill SES_FROM_EMAIL in .env (local test value: notifications@repairshop.local)." >&2

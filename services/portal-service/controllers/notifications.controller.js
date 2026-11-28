@@ -6,7 +6,7 @@ const notificationsService = require('../services/notifications.service');
 // Same values as the CHECK on notifications.status in database/schema.sql.
 const NOTIFICATION_STATUSES = ['queued', 'sent', 'failed'];
 
-// Database row (snake_case) → API response (camelCase).
+// Database row (snake_case) -> API response (camelCase).
 function toNotification(row) {
   return {
     id: row.id,
@@ -24,7 +24,7 @@ function toNotification(row) {
 
 // GET /api/notifications?status=failed
 async function list(req, res) {
-  // Optional filter: only queued, sent or failed (anything else → 400, field "status").
+  // Optional filter: only queued, sent or failed (anything else -> 400, field "status").
   const status = oneOf(req.query, 'status', NOTIFICATION_STATUSES, {
     label: 'Status',
     required: false,

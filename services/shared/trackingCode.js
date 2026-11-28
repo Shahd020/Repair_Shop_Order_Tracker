@@ -2,9 +2,9 @@
 // 0/O and 1/I are left out because they look alike on a receipt.
 const crypto = require('node:crypto');
 
-const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32 characters → 32^6 ≈ 1 billion codes
+const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32 characters -> 32^6 = about 1 billion codes
 const CODE_LENGTH = 6;
-const PATTERN = /^RS-[2-9A-HJ-NP-Z]{6}$/;             // same rule as the CHECK in schema.sql
+const PATTERN = /^RS-[2-9A-HJ-NP-Z]{6}$/; // same rule as the CHECK in schema.sql
 
 /**
  * New random code, e.g. "RS-7K4Q9P".

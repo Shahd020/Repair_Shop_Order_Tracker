@@ -1,8 +1,8 @@
 // Which status moves staff may make with the status BUTTONS (PATCH /api/orders/:id/status).
 // The full list of legal moves lives in services/shared/statusRules.js; this file only
 // removes the moves that happen somewhere else:
-//   diagnosing → awaiting_approval              only by creating a quote (POST /api/orders/:id/quote)
-//   awaiting_approval → in_repair / returned_unrepaired   only by the CUSTOMER in the portal (Service 2)
+//   diagnosing -> awaiting_approval              only by creating a quote (POST /api/orders/:id/quote)
+//   awaiting_approval -> in_repair / returned_unrepaired   only by the CUSTOMER in the portal (Service 2)
 const { nextStatuses } = require('../../shared/statusRules');
 
 const NOT_BY_BUTTON = {

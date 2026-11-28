@@ -1,4 +1,3 @@
-// =====================================================================
 // The ONE way the frontend talks to the backend (Team 02)
 //
 //   import { api } from '../js/api.js';
@@ -14,9 +13,8 @@
 // - Sends and receives JSON.
 // - Adds "Authorization: Bearer <token>" when a staff member is logged in.
 // - Error responses { "error": { code, message, field } } become an ApiError.
-// - Network down / timeout → ApiError with status 0 and a friendly message.
-// - A 401 on a request that carried a token = session expired → token cleared, go to login.
-// =====================================================================
+// - Network down / timeout -> ApiError with status 0 and a friendly message.
+// - A 401 on a request that carried a token = session expired -> token cleared, go to login.
 import { apiUrl, LOGIN_PAGE, REQUEST_TIMEOUT_MS } from './config.js';
 
 const TOKEN_KEY = 'rs.token';
@@ -33,8 +31,8 @@ export class ApiError extends Error {
   }
 }
 
-// ---------- Login session (staff only) ----------
-// sessionStorage: kept while the tab is open, cleared when it closes — a shared
+// Login session (staff only)
+// sessionStorage: kept while the tab is open, cleared when it closes - a shared
 // workshop computer doesn't stay logged in overnight.
 
 /** Save the token + user returned by POST /api/auth/login. */
@@ -45,7 +43,7 @@ export function saveSession(token, user) {
 export function getToken() {
   return sessionStorage.getItem(TOKEN_KEY);
 }
-/** { id, name, role } or null. For display only — the SERVER decides what a user may do. */
+/** { id, name, role } or null. For display only - the SERVER decides what a user may do. */
 export function getUser() {
   try {
     return JSON.parse(sessionStorage.getItem(USER_KEY));
@@ -58,7 +56,7 @@ export function clearSession() {
   sessionStorage.removeItem(USER_KEY);
 }
 
-// ---------- Requests ----------
+// Requests
 
 const FALLBACK_MESSAGES = {
   400: 'Please check the details and try again.',
@@ -114,7 +112,7 @@ export async function request(method, path, { body, headers = {}, auth = true } 
   if (response.ok) return data;
 
   if (response.status === 401 && token) {
-    // We sent a token and it was refused → it expired or is invalid. Start again at login.
+    // We sent a token and it was refused -> it expired or is invalid. Start again at login.
     clearSession();
     window.location.assign(`${LOGIN_PAGE}?expired=1`);
   }

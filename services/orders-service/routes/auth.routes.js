@@ -6,7 +6,7 @@ const controller = require('../controllers/auth.controller');
 
 const router = express.Router();
 
-// POST /api/auth/login — public (this is how you GET a token)
+// POST /api/auth/login - public (this is how you GET a token)
 router.post('/login', requireJson, asyncHandler(controller.login));
 
 module.exports = router;

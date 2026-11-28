@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# HTTP API "repair-shop-api" on Floci (create or reuse) → Lambda proxy integrations (payload 2.0),
+# HTTP API "repair-shop-api" on Floci (create or reuse) -> Lambda proxy integrations (payload 2.0),
 # one route per path prefix, $default stage with auto-deploy. Safe to run again.
 #   repair-shop-orders       ANY /api/auth/{proxy+}, /api/orders, /api/orders/{proxy+}
 #   repair-shop-portal       ANY /api/tracking/{proxy+}, /api/notifications, /api/notifications/{proxy+}
 #   repair-shop-technicians  ANY /api/technicians(+/{proxy+}), /api/assignments(+/{proxy+})
 # No API Gateway CORS on purpose: OPTIONS preflights reach Express, where shared/cors.js answers
 # them with the ALLOWED_ORIGINS allow-list (two CORS layers would conflict).
-# The invoke URL is found by TRYING the known URL styles (GET /api/orders → expect 401) and saved
+# The invoke URL is found by TRYING the known URL styles (GET /api/orders -> expect 401) and saved
 # to infra/.api-url (git-ignored).
 # Run 06-lambdas.sh first.
 
 set -euo pipefail
-export MSYS_NO_PATHCONV=1   # Git Bash: don't turn "/api/..." arguments into Windows paths
+export MSYS_NO_PATHCONV=1 # Git Bash: don't turn "/api/..." arguments into Windows paths
 
 source "$(dirname "$0")/_lib.sh" || exit 1
 
@@ -26,7 +26,7 @@ declare -A ROUTES=(
     ["repair-shop-technicians"]="/api/technicians /api/technicians/{proxy+} /api/assignments /api/assignments/{proxy+}"
 )
 
-# ---------- 1. the API ----------
+# 1. the API
 API_ID=$(awsl apigatewayv2 get-apis --query "Items[?Name=='$API_NAME'].ApiId | [0]" --output text)
 if [[ -z "$API_ID" || "$API_ID" == "None" ]]; then
     API_ID=$(awsl apigatewayv2 create-api --name "$API_NAME" --protocol-type HTTP \
@@ -36,11 +36,11 @@ else
     echo "API $API_NAME: exists ($API_ID)"
 fi
 
-# ---------- 2. integrations + routes + invoke permission, per Lambda ----------
+# 2. integrations + routes + invoke permission, per Lambda
 for FN in repair-shop-orders repair-shop-portal repair-shop-technicians; do
     FN_ARN="arn:aws:lambda:$REGION:$ACCOUNT:function:$FN"
     awsl lambda get-function --function-name "$FN" >/dev/null 2>&1 \
-        || { echo "ERROR: Lambda $FN not found — run infra/06-lambdas.sh first." >&2; exit 1; }
+        || { echo "ERROR: Lambda $FN not found - run infra/06-lambdas.sh first." >&2; exit 1; }
 
     INT_ID=$(awsl apigatewayv2 get-integrations --api-id "$API_ID" \
         --query "Items[?IntegrationUri=='$FN_ARN'].IntegrationId | [0]" --output text)
@@ -48,7 +48,7 @@ for FN in repair-shop-orders repair-shop-portal repair-shop-technicians; do
         INT_ID=$(awsl apigatewayv2 create-integration --api-id "$API_ID" \
             --integration-type AWS_PROXY --integration-uri "$FN_ARN" \
             --payload-format-version 2.0 --query IntegrationId --output text)
-        echo "  integration → $FN: created"
+        echo "  integration -> $FN: created"
     fi
 
     for P in ${ROUTES[$FN]}; do
@@ -58,11 +58,11 @@ for FN in repair-shop-orders repair-shop-portal repair-shop-technicians; do
         if [[ -z "$ROUTE_ID" || "$ROUTE_ID" == "None" ]]; then
             awsl apigatewayv2 create-route --api-id "$API_ID" --route-key "$KEY" \
                 --target "integrations/$INT_ID" >/dev/null
-            echo "  route $KEY → $FN: created"
+            echo "  route $KEY -> $FN: created"
         else
             awsl apigatewayv2 update-route --api-id "$API_ID" --route-id "$ROUTE_ID" \
                 --target "integrations/$INT_ID" >/dev/null
-            echo "  route $KEY → $FN: ok"
+            echo "  route $KEY -> $FN: ok"
         fi
     done
 
@@ -71,11 +71,11 @@ for FN in repair-shop-orders repair-shop-portal repair-shop-technicians; do
         awsl lambda add-permission --function-name "$FN" --statement-id "$SID" \
             --action lambda:InvokeFunction --principal apigateway.amazonaws.com \
             --source-arn "arn:aws:execute-api:$REGION:$ACCOUNT:$API_ID/*/*" >/dev/null
-        echo "  permission API Gateway → $FN: added"
+        echo "  permission API Gateway -> $FN: added"
     fi
 done
 
-# ---------- 3. $default stage, auto-deploy ----------
+# 3. $default stage, auto-deploy
 if ! awsl apigatewayv2 get-stage --api-id "$API_ID" --stage-name '$default' >/dev/null 2>&1; then
     awsl apigatewayv2 create-stage --api-id "$API_ID" --stage-name '$default' --auto-deploy >/dev/null
     echo "Stage \$default: created (auto-deploy)"
@@ -83,10 +83,10 @@ else
     echo "Stage \$default: exists"
 fi
 
-# ---------- 4. find the real invoke URL (try, don't guess) ----------
+# 4. find the real invoke URL (try, don't guess)
 CANDIDATES=(
-    "$FLOCI_ENDPOINT/restapis/$API_ID/\$default/_user_request_"   # Floci 2.5.0 path style (no DNS needed)
-    "http://$API_ID.execute-api.localhost.floci.io:4566"             # Floci host style (also works)
+    "$FLOCI_ENDPOINT/restapis/$API_ID/\$default/_user_request_" # Floci 2.5.0 path style (no DNS needed)
+    "http://$API_ID.execute-api.localhost.floci.io:4566" # Floci host style (also works)
     "$FLOCI_ENDPOINT/execute-api/$API_ID"
     "$FLOCI_ENDPOINT/_aws/execute-api/$API_ID"
     "http://$API_ID.execute-api.localhost:4566"

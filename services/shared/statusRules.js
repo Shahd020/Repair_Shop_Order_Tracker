@@ -1,13 +1,11 @@
-// =====================================================================
-// Repair status workflow — the ONE place these rules live (Team 02)
+// Repair status workflow - the ONE place these rules live (Team 02)
 // Used by orders-service (PATCH status, quotes), portal-service (quote decision)
 // and technicians-service (active jobs). Never copy these rules into a service.
 //
-// Main path:  received → diagnosing → awaiting_approval → in_repair → ready_for_pickup → collected
+// Main path:  received -> diagnosing -> awaiting_approval -> in_repair -> ready_for_pickup -> collected
 // Side exits: returned_unrepaired (from diagnosing or awaiting_approval)
 //             cancelled           (from received or diagnosing)
-// Anything else → 400 INVALID_TRANSITION.
-// =====================================================================
+// Anything else -> 400 INVALID_TRANSITION.
 const { invalidTransition, badRequest } = require('./errors');
 
 const STATUSES = Object.freeze([
@@ -21,7 +19,7 @@ const STATUSES = Object.freeze([
   'cancelled',
 ]);
 
-// from-status → the statuses it may move to.
+// from-status -> the statuses it may move to.
 const TRANSITIONS = Object.freeze({
   received: Object.freeze(['diagnosing', 'cancelled']),
   diagnosing: Object.freeze(['awaiting_approval', 'returned_unrepaired', 'cancelled']),
@@ -38,12 +36,12 @@ const CLOSED_STATUSES = Object.freeze(['collected', 'returned_unrepaired', 'canc
 
 const isValidStatus = (status) => STATUSES.includes(status);
 
-/** Can an order move from `from` to `to`? Unknown statuses → false. */
+/** Can an order move from `from` to `to`? Unknown statuses -> false. */
 function isAllowed(from, to) {
   return isValidStatus(from) && TRANSITIONS[from].includes(to);
 }
 
-/** The statuses an order in `from` may move to next (copy, safe to change). Unknown → []. */
+/** The statuses an order in `from` may move to next (copy, safe to change). Unknown -> []. */
 function nextStatuses(from) {
   return isValidStatus(from) ? [...TRANSITIONS[from]] : [];
 }
@@ -52,7 +50,7 @@ function nextStatuses(from) {
 const isClosed = (status) => CLOSED_STATUSES.includes(status);
 
 /**
- * Throw the right 400 if a move isn't allowed — call this before any UPDATE.
+ * Throw the right 400 if a move isn't allowed - call this before any UPDATE.
  *   assertTransition(order.status, newStatus);
  */
 function assertTransition(from, to) {

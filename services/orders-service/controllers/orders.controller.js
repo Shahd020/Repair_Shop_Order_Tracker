@@ -82,7 +82,7 @@ async function createQuote(req, res) {
   v.allowOnly(req.body, ['diagnosis', 'partsCost', 'labourHours']);
   const input = {
     diagnosis: v.string(req.body, 'diagnosis', { label: 'Diagnosis', min: 5, max: 1000 }),
-    partsCost: v.money(req.body, 'partsCost', { label: 'Parts cost' }),               // ≥ 0, 2 decimals
+    partsCost: v.money(req.body, 'partsCost', { label: 'Parts cost' }), // >= 0, 2 decimals
     labourHours: v.number(req.body, 'labourHours', { label: 'Labour hours', min: 0, max: 100, decimals: 2 }),
   };
 

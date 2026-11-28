@@ -2,13 +2,13 @@
 # Prints PASS/FAIL for every resource and setting the services depend on.
 # Exit code 0 = all PASS. Never prints secret values.
 
-set -uo pipefail   # no -e: a failing check must not stop the remaining checks
+set -uo pipefail # no -e: a failing check must not stop the remaining checks
 
 source "$(dirname "$0")/_lib.sh" || exit 1
 
 PASS=0
 FAIL=0
-ACCOUNT="000000000000"   # Floci's fixed account id
+ACCOUNT="000000000000" # Floci's fixed account id
 TOPIC_ARN="arn:aws:sns:us-east-1:$ACCOUNT:order-events"
 QUEUE_ARN="arn:aws:sqs:us-east-1:$ACCOUNT:notification-queue"
 DLQ_ARN="arn:aws:sqs:us-east-1:$ACCOUNT:notification-dlq"
@@ -27,7 +27,7 @@ check() {
     fi
 }
 
-# json_test '<JS expression using j>' — reads JSON on stdin, exit 0 if the expression is true.
+# json_test '<JS expression using j>' - reads JSON on stdin, exit 0 if the expression is true.
 json_test() {
     node -e '
 let s = "";
@@ -37,7 +37,6 @@ process.stdin.on("data", (d) => (s += d)).on("end", () => {
 });' "$1"
 }
 
-# ---------- individual checks ----------
 check_stats_key_n() {
     [[ "$(awsl dynamodb describe-table --table-name technician-stats \
         --query "Table.AttributeDefinitions[?AttributeName=='technician_id'].AttributeType | [0]" \
@@ -97,7 +96,8 @@ check_api() {
     [[ "$(awsl apigatewayv2 get-apis --query "Items[?Name=='repair-shop-api'] | length(@)" --output text)" == "1" ]]
 }
 
-check_api_401() {   # GET /api/orders through API Gateway without a token → 401 in our error format
+# GET /api/orders through API Gateway without a token -> 401 in our error format
+check_api_401() {
     local url
     url="$(cat "$(dirname "$0")/.api-url" 2>/dev/null)" || return 1
     [[ -n "$url" ]] || return 1
@@ -107,29 +107,27 @@ check_api_401() {   # GET /api/orders through API Gateway without a token → 40
 echo "Checking Floci infrastructure..."
 echo ""
 
-check "S3 bucket: device-photos"                         awsl s3api head-bucket --bucket device-photos
-check "DynamoDB table: technician-stats"                 awsl dynamodb describe-table --table-name technician-stats
+check "S3 bucket: device-photos" awsl s3api head-bucket --bucket device-photos
+check "DynamoDB table: technician-stats" awsl dynamodb describe-table --table-name technician-stats
 check "DynamoDB technician-stats key technician_id is N" check_stats_key_n
-check "DynamoDB table: rate-limits"                      awsl dynamodb describe-table --table-name rate-limits
-check "DynamoDB rate-limits TTL enabled on expires_at"   check_ttl
-check "SNS topic: order-events"                          check_topic
-check "SQS queue: notification-queue"                    awsl sqs get-queue-url --queue-name notification-queue
-check "SQS queue: notification-dlq"                      awsl sqs get-queue-url --queue-name notification-dlq
-check "SQS redrive → notification-dlq, maxReceiveCount 3" check_redrive
-check "SNS → SQS subscription"                           check_subscription
-check "SQS queue policy allows SNS order-events"         check_queue_policy
-check "Secret repair-shop/config has all 11 keys"        check_secret_keys
-check "SES sender (SES_FROM_EMAIL) verified: Success"    check_ses
-check "Lambda repair-shop-orders Active"                 check_lambda_active repair-shop-orders
-check "Lambda repair-shop-portal Active"                 check_lambda_active repair-shop-portal
-check "Lambda repair-shop-technicians Active"            check_lambda_active repair-shop-technicians
-check "API Gateway HTTP API: repair-shop-api"            check_api
-check "API URL (infra/.api-url): GET /api/orders → 401"  check_api_401
+check "DynamoDB table: rate-limits" awsl dynamodb describe-table --table-name rate-limits
+check "DynamoDB rate-limits TTL enabled on expires_at" check_ttl
+check "SNS topic: order-events" check_topic
+check "SQS queue: notification-queue" awsl sqs get-queue-url --queue-name notification-queue
+check "SQS queue: notification-dlq" awsl sqs get-queue-url --queue-name notification-dlq
+check "SQS redrive -> notification-dlq, maxReceiveCount 3" check_redrive
+check "SNS -> SQS subscription" check_subscription
+check "SQS queue policy allows SNS order-events" check_queue_policy
+check "Secret repair-shop/config has all 11 keys" check_secret_keys
+check "SES sender (SES_FROM_EMAIL) verified: Success" check_ses
+check "Lambda repair-shop-orders Active" check_lambda_active repair-shop-orders
+check "Lambda repair-shop-portal Active" check_lambda_active repair-shop-portal
+check "Lambda repair-shop-technicians Active" check_lambda_active repair-shop-technicians
+check "API Gateway HTTP API: repair-shop-api" check_api
+check "API URL (infra/.api-url): GET /api/orders -> 401" check_api_401
 
 echo ""
-echo "=================================="
 echo "Passed: $PASS"
 echo "Failed: $FAIL"
-echo "=================================="
 
 [[ "$FAIL" -eq 0 ]]

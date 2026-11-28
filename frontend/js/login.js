@@ -1,6 +1,6 @@
-// Staff login page (frontend/index.html) — owner: Shahd (Service 1).
-// POST /api/auth/login → save the session the way api.js/layout.js expect → go to the
-// role's start page (admin → /admin/orders.html, technician → /technician/jobs.html).
+// Staff login page (frontend/index.html) - owner: Shahd (Service 1).
+// POST /api/auth/login -> save the session the way api.js/layout.js expect -> go to the
+// role's start page (admin -> /admin/orders.html, technician -> /technician/jobs.html).
 import { api, saveSession, getToken, getUser } from './api.js';
 import { homeFor } from './layout.js';
 import {
@@ -11,7 +11,7 @@ const form = document.getElementById('login-form');
 const button = document.getElementById('login-button');
 const message = document.getElementById('login-message');
 
-// Already signed in (token still in this tab) → go straight to the start page.
+// Already signed in (token still in this tab) -> go straight to the start page.
 const existingUser = getUser();
 if (getToken() && existingUser) {
   window.location.replace(homeFor(existingUser.role));
@@ -30,12 +30,12 @@ form.addEventListener('submit', async (event) => {
   if (!checkForm(form)) return; // shows every field error, focuses the first one
 
   const email = form.elements.email.value.trim();
-  const password = form.elements.password.value; // exactly as typed — never trimmed
+  const password = form.elements.password.value; // exactly as typed - never trimmed
 
   try {
-    // withLoading disables the button ("Signing in…") so a double click can't send twice.
+    // withLoading disables the button ("Signing in...") so a double click can't send twice.
     await withLoading(button, 'Signing in…', async () => {
-      // auth: false → no old token is sent, and a 401 here must not redirect.
+      // auth: false -> no old token is sent, and a 401 here must not redirect.
       const data = await api.post('/api/auth/login', { email, password }, { auth: false });
       saveSession(data.token, data.user);
       window.location.replace(homeFor(data.user.role));
@@ -47,7 +47,7 @@ form.addEventListener('submit', async (event) => {
       form.elements.password.value = '';
       form.elements.password.focus();
     } else {
-      // 400 with a field → under that field; anything else → red banner (never raw JSON).
+      // 400 with a field -> under that field; anything else -> red banner (never raw JSON).
       showApiError(err, { form, bannerContainer: message });
     }
   }

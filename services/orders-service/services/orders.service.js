@@ -13,7 +13,7 @@ const PRIORITY_DAYS = { High: 2, Medium: 4, Low: 7 };
 const WARRANTY_DAYS = 30;
 const MAX_CODE_TRIES = 5;
 
-/** Database row (snake_case) → API object (camelCase). Money comes from Neon as a string. */
+/** Database row (snake_case) -> API object (camelCase). Money comes from Neon as a string. */
 function toOrder(row) {
   return {
     id: row.id,
@@ -46,12 +46,12 @@ function toOrder(row) {
 /*
  * ONE SQL statement (Postgres runs it atomically: all of it is saved, or none of it).
  * Each "WITH name AS (...)" is a named step that the next steps can use:
- *   existing      – customer with this phone, if any
- *   new_customer  – create the customer ONLY if none exists
- *   customer      – whichever of the two we got
- *   warranty      – same serial collected in the last 30 days?
- *   new_order     – the order itself (due date from priority)
- *   history       – first status_history row: received, by this admin
+ *   existing      - customer with this phone, if any
+ *   new_customer  - create the customer ONLY if none exists
+ *   customer      - whichever of the two we got
+ *   warranty      - same serial collected in the last 30 days?
+ *   new_order     - the order itself (due date from priority)
+ *   history       - first status_history row: received, by this admin
  * Parameters: $1 phone, $2 name, $3 email, $4 tracking code, $5 device type, $6 model,
  * $7 serial, $8 issue, $9 priority, $10 estimate, $11 due days, $12 warranty days, $13 admin id
  */
@@ -131,15 +131,13 @@ async function createOrder(input, adminUserId) {
   return null; // not reached
 }
 
-// ---------------------------------------------------------------------------
 // LIST ORDERS (GET /api/orders)
-// ---------------------------------------------------------------------------
 const MAX_ROWS = 500; // safety cap so the list can never grow without limit
 
-// $1 is ALWAYS the list of closed statuses (from statusRules.js — never duplicated here).
+// $1 is ALWAYS the list of closed statuses (from statusRules.js - never duplicated here).
 const OVERDUE_SQL = '(o.due_at < NOW() AND NOT (o.status = ANY($1)))';
 
-// One order row with its customer and technician name — shared by the list and the detail,
+// One order row with its customer and technician name - shared by the list and the detail,
 // so both always return exactly the same shape.
 const ORDER_SELECT = `
     SELECT o.*,
@@ -158,8 +156,8 @@ function escapeLike(text) {
 
 /**
  * Turn the validated filters into a WHERE clause + parameter list.
- * Values are NEVER put into the SQL text — only placeholders ($2, $3...) — so user input
- * can't change the query (no SQL injection). Pure function → unit-tested without a database.
+ * Values are NEVER put into the SQL text - only placeholders ($2, $3...) - so user input
+ * can't change the query (no SQL injection). Pure function -> unit-tested without a database.
  */
 function buildListFilters({ status, priority, overdue, search } = {}) {
   const params = [CLOSED_STATUSES];
@@ -192,7 +190,7 @@ function buildListFilters({ status, priority, overdue, search } = {}) {
 
 /**
  * List orders matching the filters, plus a summary of ALL orders (for the top bar
- * "23 open · 3 overdue", the 4 summary boxes and the sidebar count — they must not change with the filters).
+ * "23 open - 3 overdue", the 4 summary boxes and the sidebar count - they must not change with the filters).
  * Sorted like the style guide table: open orders first, overdue at the top, then nearest due date.
  */
 async function listOrders(filters) {
@@ -224,12 +222,10 @@ async function listOrders(filters) {
   return { orders: rows.map(toOrder), summary };
 }
 
-// ---------------------------------------------------------------------------
 // ONE ORDER WITH HISTORY + QUOTE (GET /api/orders/:id)
-// ---------------------------------------------------------------------------
 const round2 = (n) => Math.round(n * 100) / 100;
 
-/** status_history row → timeline step. changed_by NULL = the customer (portal decision). */
+/** status_history row -> timeline step. changed_by NULL = the customer (portal decision). */
 function toHistoryStep(row) {
   return {
     fromStatus: row.from_status,
@@ -239,7 +235,7 @@ function toHistoryStep(row) {
   };
 }
 
-/** quotes row → quote breakdown (money from Neon is a string → Number). */
+/** quotes row -> quote breakdown (money from Neon is a string -> Number). */
 function toQuote(row, initialEstimate) {
   const total = Number(row.total);
   const exceedsEstimate = row.exceeds_estimate;
@@ -261,7 +257,7 @@ function toQuote(row, initialEstimate) {
 
 /** One order + its timeline (newest first) + its quote, or null if it doesn't exist. */
 async function getOrderDetail(id) {
-  // Three independent queries at the same time → one round trip of waiting.
+  // Three independent queries at the same time -> one round trip of waiting.
   const [orderRow, historyRows, quoteRow] = await Promise.all([
     db.queryOne(`${ORDER_SELECT} WHERE o.id = $2`, [CLOSED_STATUSES, id]),
     db.query(
@@ -286,9 +282,7 @@ async function getOrderDetail(id) {
   };
 }
 
-// ---------------------------------------------------------------------------
 // SHARED BY STATUS CHANGE + QUOTE: lock the order and check who may act on it
-// ---------------------------------------------------------------------------
 
 /**
  * Read the order and LOCK its row until the transaction ends (a second request for the
@@ -316,9 +310,7 @@ function assertMayActOn(order, user) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // CHANGE STATUS (PATCH /api/orders/:id/status)
-// ---------------------------------------------------------------------------
 
 /**
  * Move an order to `toStatus` with a status button.
@@ -327,8 +319,8 @@ function assertMayActOn(order, user) {
  */
 async function changeStatus(orderId, toStatus, user) {
   const change = await db.withTransaction(async (client) => {
-    const order = await lockOrder(client, orderId);       // 404
-    assertMayActOn(order, user);                           // 403
+    const order = await lockOrder(client, orderId); // 404
+    assertMayActOn(order, user); // 403
     if (toStatus === 'cancelled' && user.role !== 'admin') {
       throw forbidden('Only an admin can cancel an order.');
     }
@@ -342,25 +334,23 @@ async function changeStatus(orderId, toStatus, user) {
     return applyStatusChange({ orderId, toStatus, changedBy: user.id, client });
   });
 
-  // AFTER the commit (never fails the request — see docs/events.md).
+  // AFTER the commit (never fails the request, see shared/events.js).
   const event = await publishOrderEvent(change);
   const detail = await getOrderDetail(orderId);
   return { ...detail, eventPublished: event.published };
 }
 
-// ---------------------------------------------------------------------------
 // CREATE QUOTE (POST /api/orders/:id/quote)
-// ---------------------------------------------------------------------------
 
 /**
- * Create the quote for an order in `diagnosing` and move it to `awaiting_approval` —
+ * Create the quote for an order in `diagnosing` and move it to `awaiting_approval` -
  * quote + status change + history in ONE transaction, then publish the event.
  * input = { diagnosis, partsCost, labourHours }
  */
 async function createQuote(orderId, input, user) {
   const change = await db.withTransaction(async (client) => {
-    const order = await lockOrder(client, orderId);        // 404
-    assertMayActOn(order, user);                            // 403
+    const order = await lockOrder(client, orderId); // 404
+    assertMayActOn(order, user); // 403
     if (order.status !== 'diagnosing') {
       throw conflict(
         `A quote can only be created while the order is being diagnosed (it is "${order.status}").`,
@@ -375,7 +365,7 @@ async function createQuote(orderId, input, user) {
     const q = computeQuote({
       partsCost: input.partsCost,
       labourHours: input.labourHours,
-      isWarranty: order.is_warranty,                         // warranty → labour free
+      isWarranty: order.is_warranty, // warranty -> labour free
       initialEstimate: Number(order.initial_estimate),
     });
 
@@ -386,7 +376,7 @@ async function createQuote(orderId, input, user) {
       [orderId, input.diagnosis, q.partsCost, q.labourHours, q.labourRate, q.tax, q.total, q.exceedsEstimate],
     );
 
-    // Same transaction: diagnosing → awaiting_approval (+ status_history).
+    // Same transaction: diagnosing -> awaiting_approval (+ status_history).
     return applyStatusChange({ orderId, toStatus: 'awaiting_approval', changedBy: user.id, client });
   });
 

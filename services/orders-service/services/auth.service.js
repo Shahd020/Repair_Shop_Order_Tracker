@@ -26,7 +26,7 @@ async function login(email, password) {
   if (!user || !passwordOk) throw unauthorized(BAD_LOGIN);
 
   return {
-    token: signToken(user),          // JWT with id, role, name — expires after 8 hours
+    token: signToken(user), // JWT with id, role, name - expires after 8 hours
     expiresIn: TOKEN_LIFETIME,
     user: {
       id: user.id,

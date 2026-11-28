@@ -1,5 +1,4 @@
-// =====================================================================
-// Shared input validation — used by every controller (Team 02)
+// Shared input validation - used by every controller (Team 02)
 //
 // Module rule 4: validate EVERY request on the server; bad input = 400 with a
 // clear message, never a crash. Each function either RETURNS a clean value
@@ -15,9 +14,8 @@
 //   const estimate   = v.money(req.body, 'initialEstimate', { label: 'Initial estimate' });
 //
 // Options shared by all checks:
-//   label    – the name used in the message (defaults to the field name)
-//   required – default true; when false, a missing value returns undefined
-// =====================================================================
+//   label    - the name used in the message (defaults to the field name)
+//   required - default true; when false, a missing value returns undefined
 const { badRequest, unsupportedMediaType } = require('./errors');
 
 const isMissing = (value) => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
@@ -120,7 +118,7 @@ function id(source, field, options = {}) {
 }
 
 /**
- * Reject fields we don't expect — so nobody can sneak in e.g. { status: "collected" }
+ * Reject fields we don't expect - so nobody can sneak in e.g. { status: "collected" }
  * or { role: "admin" } and have it saved by accident.
  */
 function allowOnly(source, allowedFields) {
@@ -132,7 +130,7 @@ function allowOnly(source, allowedFields) {
 /**
  * Middleware for POST/PUT/PATCH routes: the body must be a JSON object.
  *   router.post('/', requireJson, asyncHandler(controller.create));
- * Wrong Content-Type → 415. JSON that is an array/number/string → 400.
+ * Wrong Content-Type -> 415. JSON that is an array/number/string -> 400.
  */
 function requireJson(req, res, next) {
   const type = (req.headers['content-type'] || '').toLowerCase();

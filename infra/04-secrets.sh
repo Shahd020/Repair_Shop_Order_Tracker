@@ -32,7 +32,7 @@ fi
 TOPIC_ARN=$(awsl sns list-topics \
     --query "Topics[?ends_with(TopicArn, ':order-events')].TopicArn | [0]" --output text)
 if [[ "$TOPIC_ARN" == "None" || -z "$TOPIC_ARN" ]]; then
-    echo "ERROR: SNS topic order-events not found — run infra/03-sns-sqs.sh first." >&2
+    echo "ERROR: SNS topic order-events not found - run infra/03-sns-sqs.sh first." >&2
     exit 1
 fi
 QUEUE_URL="$(env_value NOTIFICATION_QUEUE_URL)"
@@ -43,7 +43,7 @@ fi
 # Write the JSON to a private temp file (values go through environment variables to node,
 # never onto the screen or the command line), then hand the FILE to the AWS CLI.
 SECRET_FILE="$(mktemp)"
-trap 'rm -f "$SECRET_FILE"' EXIT   # backup: removed even if a later step fails
+trap 'rm -f "$SECRET_FILE"' EXIT # backup: removed even if a later step fails
 chmod 600 "$SECRET_FILE"
 
 S_DATABASE_URL="$(env_value DATABASE_URL)" \

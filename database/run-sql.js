@@ -1,10 +1,10 @@
 // Run a .sql file against Neon (no psql needed). From the repo root:
 //   node database/run-sql.js database/schema.sql
 //   node database/run-sql.js database/seed.sql
-//   node database/run-sql.js database/reset.sql --yes     (DEV ONLY — deletes all data)
+//   node database/run-sql.js database/reset.sql --yes     (DEV ONLY - deletes all data)
 //
 // Reads DATABASE_URL from the repo's .env. Uses Neon's Pool (WebSocket), which can run a
-// whole file of statements in one go — the HTTP driver in db.js runs one statement at a time.
+// whole file of statements in one go - the HTTP driver in db.js runs one statement at a time.
 // Needs Node 22+ (built-in WebSocket) and `npm install` in services/shared.
 const fs = require('fs');
 const path = require('path');
@@ -37,10 +37,10 @@ if (!process.env.DATABASE_URL) {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   const host = new URL(process.env.DATABASE_URL).hostname; // printed without user/password
   try {
-    await pool.query(sql); // no parameters → Postgres accepts several statements
+    await pool.query(sql); // no parameters -> Postgres accepts several statements
     console.log(`OK: ${file} ran on ${host}`);
   } catch (err) {
-    console.error(`FAILED: ${file} — ${err.message}`);
+    console.error(`FAILED: ${file} - ${err.message}`);
     process.exitCode = 1;
   } finally {
     await pool.end();

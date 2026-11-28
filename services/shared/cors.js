@@ -1,15 +1,13 @@
-// =====================================================================
-// CORS allow-list — shared by every service (Team 02)
+// CORS allow-list - shared by every service (Team 02)
 //
 // The frontend (http://localhost:5500, later the Cloudflare Pages URL) and the APIs
-// (ports 3001–3003, later API Gateway) are different "origins", so the browser blocks
+// (ports 3001-3003, later API Gateway) are different "origins", so the browser blocks
 // the response unless the API says that origin is allowed.
 //
 // Allowed origins come from ALLOWED_ORIGINS (comma-separated), read on every request so
 // the Secrets Manager loader can set it at Lambda start-up.
 //   app.use(cors());   // first middleware in app.js
-// An origin that is NOT on the list simply gets no CORS headers → the browser blocks it.
-// =====================================================================
+// An origin that is NOT on the list simply gets no CORS headers -> the browser blocks it.
 
 const ALLOWED_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
 const ALLOWED_HEADERS = 'Content-Type, Authorization, X-Turnstile-Token';
