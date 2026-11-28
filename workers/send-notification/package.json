@@ -1,6 +1,7 @@
 
 {
   "name": "send-notification",
+  "type": "module",
   "version": "1.0.0",
   "private": true,
   "description": "SQS notification worker for Repair Shop Order Tracker",
