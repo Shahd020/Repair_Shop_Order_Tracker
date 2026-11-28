@@ -1,0 +1,58 @@
+﻿/* Performance summary strip - matches the Orders summary design */
+
+.performance-overview .stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.performance-overview .stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s3) var(--s4);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.performance-overview .stat + .stat {
+  border-left: 1px solid var(--line);
+}
+
+.performance-overview .stat small {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.performance-overview .stat b {
+  font-size: var(--fs-h2);
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+
+/* Responsive layout: two columns on smaller screens */
+@media (max-width: 1023px) {
+  .performance-overview .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .performance-overview .stat:nth-child(3) {
+    border-left: 0;
+  }
+
+  .performance-overview .stat:nth-child(n+3) {
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 600px) {
+  .main {
+    padding: var(--s4);
+  }
+}
