@@ -21,7 +21,7 @@
 .login-panel { padding: var(--s5); }
 .login-panel h1 { margin: 0 0 var(--s1); font-size: var(--fs-h1); font-weight: 600; }
 .login-panel > p { margin: 0 0 var(--s4); }
-.login-panel a { color: var(--ink); }
+.login-panel a { color: var(--gold-text); }
 #login-message:not(:empty) { margin-bottom: var(--s4); }
 .login .btn.block { margin-top: var(--s2); }
 

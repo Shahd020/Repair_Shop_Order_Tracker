@@ -19,44 +19,49 @@
 
 /* 2. Design tokens */
 :root {
-  /* --- Copied exactly from the style guide :root --- */
-  --ink: #1B1F24; --ink-2: #57606A; --ink-3: #8B949E;
-  --surface: #FFFFFF; --canvas: #F4F3EF; --sunken: #ECEAE4;
-  --line: #DEDBD3; --line-strong: #C9C5BB;
-  --accent: #E8590C; --accent-hover: #C94A08; --accent-tint: #FDEBDF;
-  --danger: #B42318; --danger-tint: #FBE6E4; --success: #067647; --success-tint: #DFF3E8;
-  --focus: 0 0 0 3px rgba(232, 89, 12, .28);
+  /* --- Forest-green theme: colours --- */
+  --ink: #1A2420; --ink-2: #5B6B63; --ink-3: #7D8A83;
+  --surface: #FFFFFF; --canvas: #F5F6F3; --sunken: #EBEFEA;
+  --line: #DDE3DD; --line-strong: #C3CCC5;
+  --accent: #1F4A36; --accent-hover: #173828; --accent-active: #12301F; --accent-tint: #E7EFEA;
+  --on-accent: #F4E7A1; /* text on primary buttons and the RS mark (8.0:1 on --accent) */
+  --on-ink: #FFFFFF; /* text on dark --ink / --danger fills (toast, avatar, nav count) */
+  --gold: #A8841C; /* small highlights (RS mark underline, medium priority) - not for text */
+  --gold-text: #7D6210; /* gold links: 5.8:1 on white, 4.9:1 on --accent-tint */
+  --danger: #B42318; --danger-tint: #FBE6E4; --success: #2E7D4F; --success-tint: #E3F2E8;
+  --focus: 0 0 0 3px rgba(31, 74, 54, .28);
   --radius: 6px; --radius-sm: 4px;
-  --shadow-pop: 0 8px 24px rgba(27, 31, 36, .12), 0 1px 3px rgba(27, 31, 36, .08);
+  --shadow-pop: 0 8px 24px rgba(26, 36, 32, .12), 0 1px 3px rgba(26, 36, 32, .08);
+  --shadow-soft: 0 3px 12px rgba(26, 36, 32, .04); /* portal cards */
+  --backdrop: rgba(26, 36, 32, .4); /* dialog backdrop */
   --font: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
 
-  /* status: text / background */
-  --st-received: #475467;   --st-received-bg: #EEF1F4;
-  --st-diagnosing: #8A6D00; --st-diagnosing-bg: #FBF3D5;
-  --st-awaiting: #B54708;   --st-awaiting-bg: #FDEEDC;
-  --st-repair: #175CD3;     --st-repair-bg: #E4EEFC;
-  --st-ready: #067647;      --st-ready-bg: #DFF3E8;
-  --st-collected: #344054;  --st-collected-bg: #E9EAEC;
-  --st-stopped: #B42318;    --st-stopped-bg: #FBE6E4; /* returned_unrepaired + cancelled */
+  /* status: text / background (all 4.5:1 or more) */
+  --st-received: #4A5550;   --st-received-bg: #EDF0EE;  /* grey */
+  --st-diagnosing: #8A5300; --st-diagnosing-bg: #FDEFD2; /* amber */
+  --st-awaiting: #75600F;   --st-awaiting-bg: #F3EDCB;  /* gold / ochre */
+  --st-repair: #175CD3;     --st-repair-bg: #E4EEFC;    /* blue */
+  --st-ready: #2B774B;      --st-ready-bg: #E3F2E8;     /* light green, not the primary */
+  --st-collected: #3B4A54;  --st-collected-bg: #E6EAED; /* slate */
+  --st-stopped: #B42318;    --st-stopped-bg: #FBE6E4;   /* red: returned_unrepaired + cancelled */
 
-  /* --- Added: colours the guide writes directly inside its component rules.
-         Same values, just given a name so components.css never repeats a hex code. --- */
+  /* --- Component colours, named so components.css never repeats a hex code --- */
   --warranty: #5B3FA8; --warranty-bg: #EFEAFB; /* .warranty badge */
-  --priority-high: var(--danger); --priority-medium: #D49B00; --priority-low: var(--line-strong);
+  --priority-high: var(--danger); --priority-medium: var(--gold); --priority-low: var(--line-strong);
   --danger-border: #E9B4AE; /* .btn.danger border */
-  --banner-border: #F6C7A8; /* .banner border */
+  --banner-border: #C5D6CB; /* .banner border */
   --toast-ok: #3CCB7F; --toast-err: #F97066; /* toast left edge */
-  --toast-sub: #C9CED6; /* toast second line */
-  --table-head: #FAF9F6; /* .tbl th background */
-  --card-bg: #FCFBF9; /* .card (customer portal) */
+  --toast-sub: #C5CEC8; /* toast second line */
+  --table-head: #F8F9F6; /* .tbl th background */
+  --card-bg: #FBFCFA; /* .card (customer portal) */
   --radius-lg: 8px; /* dialogs */
 
-  /* --- Added (team decision, WCAG AA): white text on --accent is only 3.6:1.
-         Primary buttons use these instead; --accent stays for nav marker, focus ring, required *. --- */
-  --accent-btn: var(--accent-hover); /* #C94A08 -> 4.7:1 with white text */
-  --accent-btn-hover: #A83E06; /* darker hover -> 6.2:1; also banner links (5.4:1) */
-  --st-diagnosing-text: #846800; /* guide's #8A6D00 is 4.42:1 on its tint -> 4.77:1 */
+  /* Primary buttons */
+  --accent-btn: var(--accent);
+  --accent-btn-hover: var(--accent-hover);
+  --accent-btn-active: var(--accent-active);
+  --st-diagnosing-text: var(--st-diagnosing);
 
   /* --- Added: type scale from section 02 "Typography" (size / weight) --- */
   --fs-display: 32px; /* 600 - rarely used, big page headings */
