@@ -7,6 +7,7 @@
 
   <title>Technicians · Repair Shop</title>
 
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/components.css">
   <link rel="stylesheet" href="/css/pages-technicians.css">
@@ -24,55 +25,107 @@
           </p>
         </div>
 
-        <button
-          class="btn primary"
-          type="button"
-          id="add-technician-btn">
-          + Add Technician
+        <button class="btn primary" type="button" id="add-technician-btn" aria-haspopup="dialog">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Add technician
         </button>
       </div>
 
-      <div id="page-message"></div>
+      <div id="page-message" aria-live="polite"></div>
 
-      <section class="panel">
-        <h2>Technician Overview</h2>
-        <p class="muted">
-          View technician availability and current workloads.
-        </p>
-
+      <section class="panel tech-panel">
+        <h2 class="panel-title">Overview</h2>
         <div id="technician-summary"></div>
       </section>
 
-      <section class="panel">
-        <h2>All Technicians</h2>
+      <section class="panel tech-panel">
+        <h2 class="panel-title">All technicians</h2>
 
         <div class="table-wrap">
           <table class="tbl">
+            <caption class="visually-hidden">Technicians with their workload and availability</caption>
             <thead>
               <tr>
-                <th>Technician</th>
-                <th>Email</th>
-                <th>Specialization</th>
-                <th>Active Jobs</th>
-                <th>Maximum Jobs</th>
-                <th>Availability</th>
-                <th>Action</th>
+                <th scope="col">Technician</th>
+                <th scope="col">Email</th>
+                <th scope="col">Specialization</th>
+                <th scope="col" class="num">Active jobs</th>
+                <th scope="col">Availability</th>
+                <th scope="col">Action</th>
               </tr>
             </thead>
 
-            <tbody id="technicians-table-body">
-              <tr>
-                <td colspan="7" class="muted">
-                  Loading technicians...
-                </td>
-              </tr>
-            </tbody>
+            <tbody id="technicians-table-body"></tbody>
           </table>
         </div>
       </section>
 
     </main>
   </div>
+
+  <!-- Add technician form: native <dialog> + showModal() = focus stays inside, Esc closes. -->
+  <dialog class="dialog tech-dialog" id="tech-dialog" aria-labelledby="tech-dialog-title">
+    <form id="tech-form" method="dialog">
+      <div class="tech-dialog-head">
+        <h2 id="tech-dialog-title">Add technician</h2>
+        <button class="btn ghost sm" type="button" data-close aria-label="Close">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p>Creates a technician login. Share the password with them; it is never shown again.</p>
+
+      <fieldset class="form-group">
+        <legend>Account</legend>
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="name">Full name <em>*</em></label>
+            <input id="name" name="name" required maxlength="100" autocomplete="off"
+                   data-min="2" data-error="Enter the technician's name (2-100 characters).">
+          </div>
+          <div class="field">
+            <label for="email">Email <em>*</em></label>
+            <input id="email" name="email" type="email" required maxlength="254" autocomplete="off"
+                   data-error="Enter a valid email, e.g. name@repairshop.test." aria-describedby="email-hint">
+            <small class="field-hint" id="email-hint">Used to sign in.</small>
+          </div>
+          <div class="field">
+            <label for="password">Password <em>*</em></label>
+            <input id="password" name="password" type="password" required minlength="8" maxlength="128"
+                   autocomplete="new-password" data-min="8" data-error="Use 8-128 characters." aria-describedby="password-hint">
+            <small class="field-hint" id="password-hint">At least 8 characters.</small>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-group">
+        <legend>Work</legend>
+        <div class="form-grid">
+          <div class="field">
+            <label for="specialization">Specialization <em>*</em></label>
+            <select id="specialization" name="specialization" required>
+              <option value="">Choose…</option>
+              <option value="phone">Phone</option>
+              <option value="laptop">Laptop</option>
+              <option value="tablet">Tablet</option>
+              <option value="console">Console</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="maxActiveJobs">Maximum active jobs <em>*</em></label>
+            <input id="maxActiveJobs" name="maxActiveJobs" type="number" required min="1" max="10" step="1" value="3"
+                   inputmode="numeric" class="mono" data-error="Enter a whole number from 1 to 10."
+                   aria-describedby="maxActiveJobs-hint">
+            <small class="field-hint" id="maxActiveJobs-hint">1 to 10. New orders skip them when full.</small>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="btn-row end">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit" id="tech-submit">Add technician</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module" src="/js/admin-technicians.js"></script>
 </body>

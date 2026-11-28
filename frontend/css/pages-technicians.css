@@ -124,3 +124,27 @@
     width: 100%;
   }
 }
+/*
+   Technicians page (admin/technicians.html)
+ */
+
+.tech-panel + .tech-panel { margin-top: var(--s4); }
+.tech-panel .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.badge[data-available="true"] { color: var(--st-ready); background: var(--st-ready-bg); }
+.badge[data-available="false"] { color: var(--st-collected); background: var(--st-collected-bg); }
+
+.workload { font-family: var(--mono); white-space: nowrap; }
+.workload.is-full { color: var(--danger); font-weight: 500; }
+
+/* Add technician dialog: same look as the New order dialog. */
+.dialog.tech-dialog { width: min(560px, calc(100vw - 2 * var(--s4))); max-height: calc(100vh - 2 * var(--s5)); }
+.tech-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+.tech-dialog-head h2 { margin: 0; font-size: var(--fs-h2); }
+.tech-dialog-head .btn { padding: 0 6px; }
+.tech-dialog p { margin: var(--s1) 0 var(--s4); font-size: var(--fs-meta); }
+.tech-dialog .btn-row { margin-top: var(--s2); }
+
+@media (max-width: 760px) {
+  .tech-panel .stats { grid-template-columns: 1fr; }
+}
