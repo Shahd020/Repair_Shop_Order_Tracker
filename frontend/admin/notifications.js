@@ -1,13 +1,27 @@
 
 import { initStaffPage, setNavCount } from '../js/layout.js';
 import { api } from '../js/api.js';
-import { el, toast, withLoading } from '../js/ui.js';
+import {
+  el, toast, withLoading, dateTime, emptyState, showApiError, clearBanner, skeletonBlock, doneLoading, STATUS_LABELS,
+} from '../js/ui.js';
 
 const user = initStaffPage({ nav: 'notifications', roles: ['admin'] });
 
 const content = document.getElementById('notifications-content');
 const filter = document.getElementById('status-filter');
 const refreshBtn = document.getElementById('refresh-btn');
+const message = document.getElementById('page-message');
+
+// Notification types and statuses as people read them (unknown values are shown as-is).
+const TYPE_LABELS = {
+  quote_ready: 'Quote ready',
+  ready_for_pickup: STATUS_LABELS.ready_for_pickup,
+  returned_unrepaired: STATUS_LABELS.returned_unrepaired,
+  pickup_reminder: 'Pickup reminder',
+};
+const NOTIFICATION_STATUS_LABELS = { queued: 'Queued', sent: 'Sent', failed: 'Failed' };
+const typeLabel = (type) => TYPE_LABELS[type] || type || '—';
+const statusText = (status) => NOTIFICATION_STATUS_LABELS[status] || status;
 
 let allNotifications = [];
 
@@ -19,23 +33,22 @@ if (user) {
 }
 
 async function loadNotifications() {
+  if (!allNotifications.length) skeletonBlock(content, 4);
   await withLoading(refreshBtn, 'Refreshing...', async () => {
     try {
       const result = await api.get('/api/notifications', { auth: true });
       allNotifications = result.notifications || [];
 
+      clearBanner(message);
       updateStats();
       renderNotifications();
     } catch (error) {
       content.replaceChildren(
-        el('div', { className: 'empty' },
-          el('h3', {}, 'Could not load notifications'),
-          el('p', {}, error.message || 'An unexpected error occurred.')
-        )
+        emptyState({ title: "Couldn't load notifications", text: 'Use Refresh to try again.' })
       );
-      toast('Failed to load notifications', error.message || 'Please try again.', {
-        type: 'error',
-      });
+      showApiError(error, { bannerContainer: message });
+    } finally {
+      doneLoading(content);
     }
   });
 }
@@ -63,30 +76,36 @@ function renderNotifications() {
 
   if (!notifications.length) {
     content.replaceChildren(
-      el('div', { className: 'empty' },
-        el('h3', {}, 'No notifications found'),
-        el('p', {}, selectedStatus
-          ? `There are no ${selectedStatus} notifications.`
-          : 'No notification records are available yet.')
-      )
+      emptyState({
+        title: 'No notifications found',
+        text: selectedStatus
+          ? `There are no ${statusText(selectedStatus).toLowerCase()} notifications.`
+          : 'No notification records are available yet.',
+      })
     );
     return;
   }
 
+  // Hide Details / Action when every row would only show a dash.
+  const columns = {
+    details: notifications.some((n) => n.lastError),
+    action: notifications.some((n) => n.status === 'failed'),
+  };
+
   const table = el('table', { className: 'tbl' },
     el('thead', {},
       el('tr', {},
-        el('th', {}, 'Order'),
-        el('th', {}, 'Type / Recipient'),
-        el('th', {}, 'Status'),
-        el('th', {}, 'Attempts'),
-        el('th', {}, 'Created / Sent'),
-        el('th', {}, 'Details'),
-        el('th', {}, 'Action')
+        el('th', { scope: 'col' }, 'Order'),
+        el('th', { scope: 'col' }, 'Type / recipient'),
+        el('th', { scope: 'col' }, 'Status'),
+        el('th', { scope: 'col', className: 'num' }, 'Attempts'),
+        el('th', { scope: 'col' }, 'Created / sent'),
+        columns.details ? el('th', { scope: 'col' }, 'Details') : null,
+        columns.action ? el('th', { scope: 'col' }, 'Action') : null
       )
     ),
     el('tbody', {},
-      ...notifications.map((n) => createRow(n))
+      ...notifications.map((n) => createRow(n, columns))
     )
   );
 
@@ -95,11 +114,11 @@ function renderNotifications() {
   );
 }
 
-function createRow(n) {
+function createRow(n, columns) {
   const statusBadge = el('span', {
     className: 'badge',
     dataset: { status: n.status },
-  }, n.status);
+  }, statusText(n.status));
 
   const orderCell = el('td', {},
     el('strong', {}, `#${n.orderId}`),
@@ -107,26 +126,28 @@ function createRow(n) {
   );
 
   const typeCell = el('td', {},
-    el('strong', {}, n.type || '—'),
+    el('strong', {}, typeLabel(n.type)),
     el('small', {}, n.recipientEmail || '—')
   );
 
   const statusCell = el('td', {}, statusBadge);
-  const attemptsCell = el('td', {}, String(n.attempts ?? 0));
+  const attemptsCell = el('td', { className: 'num' }, String(n.attempts ?? 0));
 
   const datesCell = el('td', {},
     el('small', {}, `Created: ${formatDate(n.createdAt)}`),
     el('small', {}, `Sent: ${n.sentAt ? formatDate(n.sentAt) : '—'}`)
   );
 
-  const detailsCell = el('td', {},
+  const detailsCell = !columns.details ? null : el('td', {},
     n.lastError
       ? el('span', { className: 'error-detail' }, n.lastError)
       : el('span', { className: 'muted' }, '—')
   );
 
-  const actionCell = el('td', {});
-  if (n.status === 'failed') {
+  const actionCell = columns.action ? el('td', {}) : null;
+  if (!actionCell) {
+    // column hidden: no failed rows
+  } else if (n.status === 'failed') {
     const retryBtn = el('button', {
       className: 'btn sm primary',
       type: 'button',
@@ -160,17 +181,18 @@ async function retryNotification(id, button) {
       await loadNotifications();
     } catch (error) {
       toast('Retry failed', error.message || 'Could not retry notification.', {
-        type: 'error',
+        type: 'err',
       });
     }
   });
 }
 
+/** Same format as the staff pages: "24 Nov, 22:02". */
 function formatDate(value) {
   if (!value) return '—';
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
 
-  return date.toLocaleString();
+  return dateTime(date);
 }
