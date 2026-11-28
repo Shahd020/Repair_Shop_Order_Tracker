@@ -149,6 +149,19 @@
 [aria-invalid="true"] { border-color: var(--danger); }
 .field.has-error .field-hint { color: var(--danger); }
 
+/* Form sections (New order, Add technician): fieldsets with a small caps legend, two-column grid. */
+.form-group { margin: 0 0 var(--s3); padding: 0; border: 0; }
+.form-group + .form-group { padding-top: var(--s3); border-top: 1px solid var(--line); }
+.form-group legend {
+  padding: 0; margin-bottom: var(--s2);
+  font-size: 12px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2);
+}
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s4); }
+.form-grid .span-2 { grid-column: 1 / -1; }
+@media (max-width: 600px) {
+  .form-grid { grid-template-columns: 1fr; }
+}
+
 
 /* 5. Feedback */
 
