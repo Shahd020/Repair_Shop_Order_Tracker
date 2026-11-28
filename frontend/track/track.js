@@ -1,7 +1,7 @@
 import { api } from '../js/api.js';
 import {
   el, toast, showApiError, statusBadge, STATUS_PATH,
-  statusLabel, money, withLoading, dateTime, deviceLabel, priorityTag, confirmDialog
+  statusLabel, money, withLoading, dateTime, deviceLabel, priorityTag, confirmDialog, enableInlineValidation, checkForm
 } from '../js/ui.js';
 import { TURNSTILE_SITE_KEY } from '../js/config.js';
 
@@ -55,7 +55,10 @@ function renderLookup() {
     required: true,
     placeholder: 'RS-7K4Q9P',
     maxLength: 9,
-    autocomplete: 'off'
+    pattern: '[Rr][Ss]-[2-9A-HJ-NP-Za-hj-np-z]{6}',
+    autocomplete: 'off',
+    'data-error': 'Enter a valid tracking code.',
+    'aria-describedby': 'track-code-hint'
   });
 
   const phone = el('input', {
@@ -67,23 +70,31 @@ function renderLookup() {
     maxLength: 4,
     pattern: '[0-9]{4}',
     inputmode: 'numeric',
-    autocomplete: 'off'
+    autocomplete: 'off',
+    'data-error': 'Enter exactly 4 digits.',
+    'aria-describedby': 'track-phone-hint'
   });
+
+  const codeField = el('div', { className: 'field' },
+    el('label', { for: 'track-code' }, 'Tracking code'),
+    code,
+    el('small', { className: 'field-hint', id: 'track-code-hint' }, 'e.g. RS-7K4Q9P')
+  );
+
+  const phoneField = el('div', { className: 'field' },
+    el('label', { for: 'track-phone' }, 'Last 4 digits of your phone'),
+    phone,
+    el('small', { className: 'field-hint', id: 'track-phone-hint' }, 'Enter 4 digits')
+  );
 
   const button = makeButton('Track repair', 'btn primary');
   button.type = 'submit';
 
   const widget = el('div', { id: 'turnstile-widget' });
 
-  form.append(
-    el('label', { for: 'track-code' }, 'Tracking code'),
-    code,
-    el('label', { for: 'track-phone' }, 'Last 4 digits of your phone'),
-    phone,
-    widget,
-    button
-  );
+  form.append(codeField, phoneField, widget, button);
 
+  enableInlineValidation(form);
   root.append(form);
 
   let widgetReady = false;
@@ -112,6 +123,8 @@ function renderLookup() {
   form.addEventListener('submit', async event => {
     event.preventDefault();
 
+    if (!checkForm(form)) return;
+
     if (!widgetReady || !turnstileToken) {
       toast('Verification required', 'Please complete the security verification.', { type: 'err' });
       return;
@@ -119,11 +132,6 @@ function renderLookup() {
 
     const trackingCode = code.value.trim().toUpperCase();
     const digits = phone.value.trim();
-
-    if (!/^[0-9]{4}$/.test(digits)) {
-      toast('Invalid phone digits', 'Enter the last 4 digits of your phone.', { type: 'err' });
-      return;
-    }
 
     currentCode = trackingCode;
     currentPhone = digits;
@@ -322,6 +330,12 @@ function renderRating(order, container) {
     score.append(el('option', { value: String(i) }, `${i} / 5`));
   }
 
+  const scoreField = el('div', { className: 'field' },
+    el('label', {}, 'Rating score'),
+    score,
+    el('small', { className: 'field-hint' }, 'Choose a rating from 1 to 5')
+  );
+
   const comment = el('textarea', {
     name: 'comment',
     maxLength: 500,
@@ -332,10 +346,13 @@ function renderRating(order, container) {
   const submit = makeButton('Submit rating', 'btn primary');
   submit.type = 'submit';
 
-  form.append(score, comment, submit);
+  form.append(scoreField, comment, submit);
+  enableInlineValidation(form);
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
+
+    if (!checkForm(form)) return;
 
     await withLoading(submit, 'Submitting…', async () => {
       try {
